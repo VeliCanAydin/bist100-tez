@@ -1,0 +1,71 @@
+# Claude AI & Project Management
+.claude/
+CLAUDE.md
+thesis_roadmap.md
+setup.sh
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual Environment
+bist100_venv/
+venv/
+env/
+.env
+.venv/
+ENV/
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+*.ipynb_checkpoints
+
+# Data Files
+data/raw/
+data/cache/
+data/processed/*.csv
+data/processed/*.parquet
+data/processed/*.pkl
+
+# Results & Outputs (üretilebilir çıktılar)
+results/returns/
+results/weights/
+results/reports/*.pkl
+results/reports/*.csv
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# IDE & Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs & Temporary Files
+*.log
+logs/
+tmp/
+temp/
+
+# Secrets & Environment
+.env
+.env.local
+secrets.py
