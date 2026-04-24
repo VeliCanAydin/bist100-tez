@@ -1,0 +1,17 @@
+{
+  "total_return": 23.76770542510691,
+  "cagr": 0.6365209457769847,
+  "annual_return": 0.6365209457769847,
+  "annual_volatility": 0.2501964011720836,
+  "max_drawdown": -0.33002126547479826,
+  "max_drawdown_duration_days": 166.0,
+  "calmar_ratio": 1.9287270620613748,
+  "var_95": -0.024050162435200775,
+  "cvar_95": -0.039334919938697525,
+  "downside_deviation": 0.28272751864566675,
+  "sharpe_ratio": 2.096123689329503,
+  "sortino_ratio": 1.8549400708993566,
+  "avg_turnover": 0.23503480605830995,
+  "avg_effective_n": 69.72974559773641,
+  "information_ratio": -0.28852662577774124
+}

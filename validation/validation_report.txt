@@ -1,0 +1,43 @@
+============================================================
+BIST100 PORTFOLIO OPTIMIZATION -- VALIDATION REPORT
+Date: 2026-03-25 11:50:44
+Data: REAL data (last 500 days, 20 assets from BIST100)
+Dimensions: 500 days x 20 assets
+============================================================
+
+COVARIANCE ESTIMATORS
+---------------------
+[PASS] Sample Covariance            max_diff=0.00e+00
+[PASS] Ledoit-Wolf                  max_diff=0.00e+00  shrinkage_diff=0.0000e+00
+[PASS] RMT Filtered                 PSD=True  symmetric=True  shape_ok=True  eig_range=[1.05e-01, 1.97e+00]
+
+DISTANCE METRICS
+----------------
+[PASS] Correlation Distance         max_diff=0.00e+00
+[PASS] MI Distance                  range_ok=True  symmetric=True  diag_ok=True  triangle_ok=True (violations=0/100)
+
+PORTFOLIO MODELS
+----------------
+[PASS] EW                           weight_diff=0.0000e+00
+[PASS] IV                           weight_diff=2.7756e-17
+[PASS] MPT_MV                       var_diff=0.00%  (ours=0.084746, ref=0.084749)
+[PASS] MPT_SR                       sharpe_diff=0.00%  (ours=2.6448, ref=2.6448)
+[PASS] MPT_LW                       var_diff=0.00%  (ours=0.078566, ref=0.078568)
+[PASS] HRP_BASE                     var_diff=0.00%  (ours=0.094051, pypfopt=0.094047)
+[PASS] HRP_LW                       sum_ok=True  nonneg=True  var_vs_base_hrp=0.24%  (ours=0.085327, base=0.085121)
+[PASS] HRP_MI                       sum_ok=True  nonneg=True  different_from_base=True (max_w_diff=0.031350)
+[PASS] HRP_RMT                      sum_ok=True  nonneg=True  different_from_base=True  cov_differs=True
+[PASS] HRP_XGB                      sum_ok=True  nonneg=True  no_leakage=True  weight_change_on_shuffle=0.000000
+[PASS] HRP_REGIME                   sum_ok=True  nonneg=True  regime_detection=True  weights_differ=True
+
+BACKTEST METRICS
+----------------
+[PASS] Total Return                 diff=0.00e+00
+[PASS] Sharpe Ratio                 diff=0.00e+00  (ours=1.593637, manual=1.593637)
+[PASS] Max Drawdown                 diff=0.00e+00  (ours=-0.251162, manual=-0.251162)
+[PASS] Annual Volatility            diff=0.00e+00
+[PASS] CAGR                         diff=0.00e+00
+
+============================================================
+SUMMARY: 21/21 checks passed -- ALL PASSED
+============================================================

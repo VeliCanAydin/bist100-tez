@@ -9,7 +9,7 @@ BACKTEST_START = "2018-01-01"
 BACKTEST_END = "2024-12-31"
 LOOKBACK_DAYS = 252
 REBALANCE_FREQ = "MS"  # Month-start pandas frequency
-TOP_N_STOCKS = 30
+TOP_N_STOCKS = 100
 TRANSACTION_COST_BPS = 15
 MIN_HISTORY_DAYS = 126
 RISK_FREE_RATE = 0.0
@@ -27,7 +27,9 @@ CACHE_DIR = DATA_DIR / "cache"
 # BIST100 Ticker Symbols (Yahoo Finance, .IS suffix)
 # =============================================================================
 BIST100_TICKERS = [
+    # =========================================================================
     # Banking & Finance
+    # =========================================================================
     "GARAN.IS",   # Garanti BBVA
     "AKBNK.IS",   # Akbank
     "ISCTR.IS",   # İş Bankası C
@@ -39,102 +41,151 @@ BIST100_TICKERS = [
     "QNBFB.IS",   # QNB Finansbank
     "SKBNK.IS",   # Şekerbank
     "ICBCT.IS",   # ICBC Turkey
-    "ENPAM.IS",   # Enpam (Emekli Sandığı)  # may not trade
+    "ISMEN.IS",   # İş Yatırım Menkul
+    # =========================================================================
     # Holding & Conglomerates
+    # =========================================================================
     "KCHOL.IS",   # Koç Holding
     "SAHOL.IS",   # Sabancı Holding
     "SISE.IS",    # Şişecam
     "TKFEN.IS",   # Tekfen Holding
     "DOHOL.IS",   # Doğan Holding
-    "SOKM.IS",    # Şok Marketler
+    "TAVHL.IS",   # TAV Havalimanları Holding
+    "AGHOL.IS",   # AG Anadolu Grubu Holding
+    "GLYHO.IS",   # Global Yatırım Holding
     "LOGO.IS",    # Logo Yazılım
+    # =========================================================================
     # Telecom & Technology
+    # =========================================================================
     "TCELL.IS",   # Turkcell
     "TTKOM.IS",   # Türk Telekom
     "ASELS.IS",   # Aselsan
-    "HATEK.IS",   # Havelsan  # may not trade
     "NETAS.IS",   # Netaş
     "KAREL.IS",   # Karel Elektronik
+    "INDES.IS",   # İndeks Bilgisayar
+    "HATEK.IS",   # Hateks
+    "PENTA.IS",   # Penta Teknoloji
+    "PAPIL.IS",   # Papilon Savunma
+    # =========================================================================
     # Energy & Utilities
+    # =========================================================================
     "TUPRS.IS",   # Tüpraş
     "AKSEN.IS",   # Aksen Enerji
     "ZOREN.IS",   # Zorlu Enerji
     "AYEN.IS",    # Ayen Enerji
-    "EREGL.IS",   # Ereğli Demir Çelik
     "AYGAZ.IS",   # Aygaz
     "ENKAI.IS",   # Enka İnşaat
-    "GESAN.IS",   # Generali Sigorta  # may not trade
+    "ENJSA.IS",   # Enerjisa Enerji
+    "AYDEM.IS",   # Aydem Yenilenebilir Enerji
+    "ODAS.IS",    # Odaş Elektrik
+    # =========================================================================
+    # Metals, Mining & Steel
+    # =========================================================================
+    "EREGL.IS",   # Ereğli Demir Çelik
+    "KRDMD.IS",   # Kardemir D
+    "ISDMR.IS",   # İskenderun Demir Çelik
+    "KOZAL.IS",   # Koza Altın
+    "KOZAA.IS",   # Koza Anadolu Metal
+    "IPEKE.IS",   # İpek Doğal Enerji
+    "SARKY.IS",   # Sarkuysan
+    # =========================================================================
     # Aviation & Transportation
+    # =========================================================================
     "THYAO.IS",   # Turkish Airlines
     "PGSUS.IS",   # Pegasus
     "CLEBI.IS",   # Çelebi Hava Servisi
-    "GUBRF.IS",   # Gübre Fabrikaları
-    "MAVI.IS",    # Mavi Giyim
+    # =========================================================================
     # Retail & Consumer
+    # =========================================================================
     "BIMAS.IS",   # BİM Birleşik Mağazalar
     "MGROS.IS",   # Migros
+    "SOKM.IS",    # Şok Marketler
     "ULKER.IS",   # Ülker Bisküvi
     "CCOLA.IS",   # Coca-Cola İçecek
     "AEFES.IS",   # Anadolu Efes
     "TATGD.IS",   # TAT Gıda
-    "PRKME.IS",   # Park Elektrik  # may not trade
+    "MAVI.IS",    # Mavi Giyim
+    "YATAS.IS",   # Yataş
+    "VAKKO.IS",   # Vakko Tekstil
+    # =========================================================================
+    # Agriculture & Food
+    # =========================================================================
+    "BANVT.IS",   # Banvit
+    "TBORG.IS",   # Türk Tuborg
+    "HEKTS.IS",   # Hektaş
+    "GUBRF.IS",   # Gübre Fabrikaları
+    "KENT.IS",    # Kent Gıda
+    # =========================================================================
     # Automotive
+    # =========================================================================
     "FROTO.IS",   # Ford Otosan
     "TOASO.IS",   # Tofaş
     "DOAS.IS",    # Doğuş Otomotiv
     "OTKAR.IS",   # Otokar
-    # Construction & Real Estate
-    "TOASO.IS",   # duplicate guard — will be deduplicated
+    "KARSN.IS",   # Karsan Otomotiv
+    "TTRAK.IS",   # Türk Traktör
+    # =========================================================================
+    # Construction, Cement & Real Estate
+    # =========================================================================
     "EKGYO.IS",   # Emlak Konut GYO
     "ISGYO.IS",   # İş GYO
-    "ALKIM.IS",   # Alkim Kimya
+    "TRGYO.IS",   # Torunlar GYO
     "AKCNS.IS",   # Akçansa Çimento
-    "BOLUC.IS",   # Bolu Çimento
     "CIMSA.IS",   # Çimsa Çimento
+    "OYAKC.IS",   # Oyak Çimento
+    "BOLUC.IS",   # Bolu Çimento
     "ADANA.IS",   # Adana Çimento
     "AFYON.IS",   # Afyon Çimento
-    "MRDIN.IS",   # Mardin Çimento  # may not trade
-    # Chemicals & Industrials
+    "BUCIM.IS",   # Bursa Çimento
+    "BTCIM.IS",   # Batıçim
+    "BSOKE.IS",   # Batısöke Çimento
+    "GOLTS.IS",   # Göltaş Çimento
+    "MRDIN.IS",   # Mardin Çimento
+    # =========================================================================
+    # Chemicals, Glass & Industrials
+    # =========================================================================
     "PETKM.IS",   # Petkim
+    "SASA.IS",    # Sasa Polyester
     "BRISA.IS",   # Brisa Bridgestone
+    "ALKIM.IS",   # Alkim Kimya
+    "ANACM.IS",   # Anadolu Cam
+    "TRKCM.IS",   # Trakya Cam
+    "KORDS.IS",   # Kordsa
+    "EGEEN.IS",   # Ege Endüstri
+    # =========================================================================
+    # White Goods & Electronics
+    # =========================================================================
     "ARCLK.IS",   # Arçelik
     "VESBE.IS",   # Vestel Beyaz Eşya
     "VESTL.IS",   # Vestel
-    "BSOKE.IS",   # Batısöke Çimento  # may not trade
-    "GOLTS.IS",   # Göltaş Çimento  # may not trade
-    "ANACM.IS",   # Anadolu Cam
-    "TRKCM.IS",   # Trakya Cam
-    # Mining & Metals
-    "KOZAL.IS",   # Koza Altın
-    "KRDMD.IS",   # Kardemir D
-    "IPEKE.IS",   # İpek Enerji  # may not trade
-    "CCOLA.IS",   # duplicate guard
-    # Media & Entertainment
-    "DGAZZ.IS",   # Doğan Gazetecilik  # may not trade
-    # Agriculture & Food
-    "ALYAG.IS",   # Altınyağ Kombinaları  # may not trade
-    "BANVT.IS",   # Banvit
-    "TBORG.IS",   # Türk Tuborg
-    "KENT.IS",    # Kent Gıda  # may not trade
-    # Insurance
+    # =========================================================================
+    # Insurance & Pensions
+    # =========================================================================
     "ANHYT.IS",   # Anadolu Hayat Emeklilik
     "AKGRT.IS",   # Aksigorta
+    "TURSG.IS",   # Türkiye Sigorta
+    # =========================================================================
     # Healthcare & Pharma
+    # =========================================================================
     "ECILC.IS",   # Eczacıbaşı İlaç
-    "SELEC.IS",   # Selçuk Ecza  # may not trade
     "DEVA.IS",    # Deva Holding
     "MPARK.IS",   # MLP Sağlık
+    "SELEC.IS",   # Selçuk Ecza
+    # =========================================================================
     # Other / Misc
-    "KERVT.IS",   # Kerevitaş  # may not trade
-    "KARSN.IS",   # Karsan Otomotiv
-    "TURSG.IS",   # Türk Sigorta  # may not trade
-    "SASA.IS",    # Sasa Polyester
-    "ISDMR.IS",   # İskenderun Demir Çelik
-    "CEMTS.IS",   # Çemtaş Çelik  # may not trade
-    "SMART.IS",   # Smart Güneş Enerjisi  # may not trade
-    "KONTR.IS",   # Kontrolmatik  # may not trade
-    "ISDMR.IS",   # duplicate guard
-    "OYAKC.IS",   # Oyak Çimento
+    # =========================================================================
+    "PRKME.IS",   # Park Elektrik
+    "CEMTS.IS",   # Çemtaş Çelik
+    "KONTR.IS",   # Kontrolmatik
+    "ALFAS.IS",   # Alfa Solar Enerji
+    "BERA.IS",    # Bera Holding
+    "GENIL.IS",   # Gen İlaç
+    "AKFGY.IS",   # Akfen GYO
+    "KLRHO.IS",   # Kiler GYO
+    "DGAZC.IS",   # Doğan Gazetecilik (yeni ticker)
+    "ERBOS.IS",   # Erbosan
+    "MRGYO.IS",   # Marti GYO
+    "KUYAS.IS",   # Kuyumcukent
 ]
 
 # Deduplicate while preserving order
