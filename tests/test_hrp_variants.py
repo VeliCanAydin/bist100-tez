@@ -1,11 +1,11 @@
-"""Validation tests for HRP variant models: HRP_MI, HRP_LW, HRP_RMT.
+"""HRP varyant modelleri için doğrulama testleri: HRP_MI, HRP_LW, HRP_RMT.
 
-Tests on synthetic data: 252 days x 15 assets.
-Verifies for each variant:
-  1. Weights sum to 1.0
-  2. All weights are non-negative (long-only)
-  3. Weights differ from base HRP (the variant is actually doing something)
-  4. All four models produce mutually distinct weight vectors
+Sentetik veriler üzerinde testler: 252 gün x 15 varlık.
+Her varyant için doğrular:
+  1. Ağırlıklar 1.0'a toplar
+  2. Tüm ağırlıklar negatif değil (yalnızca uzun pozisyon)
+  3. Ağırlıklar temel HRP'den farklı (varyant gerçekten bir şey yapıyor)
+  4. Dört modelin tamamı birbirinden farklı ağırlık vektörleri üretiyor
 """
 
 import logging
@@ -24,18 +24,18 @@ def _make_synthetic_returns(
     n_assets: int = 15,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate synthetic daily returns with realistic correlation structure."""
+    """Gerçekçi korelasyon yapısıyla sentetik günlük getiriler üretir."""
     rng = np.random.default_rng(seed)
 
-    # Random positive-definite covariance via Wishart-like construction
+    # Wishart benzeri yapıyla rastgele pozitif-tanımlı kovaryans
     A = rng.standard_normal((n_assets, n_assets))
     cov_daily = (A @ A.T) / n_days
-    # Scale to realistic daily vol range (1-3% daily)
+    # Gerçekçi günlük volatilite aralığına ölçekle (%1-3 günlük)
     vols = rng.uniform(0.01, 0.03, n_assets)
     D = np.diag(vols / np.sqrt(np.diag(cov_daily)))
     cov_daily = D @ cov_daily @ D
 
-    # Positive mean returns (annualised 5-20%)
+    # Pozitif ortalama getiriler (yıllık %5-20)
     mu_daily = rng.uniform(0.05, 0.20, n_assets) / 252
 
     returns = rng.multivariate_normal(mu_daily, cov_daily, size=n_days)
@@ -44,30 +44,30 @@ def _make_synthetic_returns(
 
 
 def _validate_weights(weights: pd.Series, model_name: str) -> None:
-    """Assert that weights satisfy long-only constraints."""
-    # Sum to 1
+    """Ağırlıkların yalnızca uzun pozisyon kısıtlarını karşıladığını doğrular."""
+    # 1'e topla
     assert abs(weights.sum() - 1.0) < 1e-8, (
-        f"{model_name}: weights sum to {weights.sum()}, expected 1.0"
+        f"{model_name}: ağırlıklar {weights.sum()}'e topladı, beklenen 1.0"
     )
-    print(f"  [PASS] {model_name} weights sum to {weights.sum():.10f}")
+    print(f"  [PASS] {model_name} ağırlıkları {weights.sum():.10f}'e topladı")
 
-    # Non-negative
+    # Negatif olmayan
     assert (weights >= -1e-10).all(), (
-        f"{model_name}: negative weights found: {weights[weights < 0]}"
+        f"{model_name}: negatif ağırlıklar bulundu: {weights[weights < 0]}"
     )
-    print(f"  [PASS] {model_name} all weights non-negative (min={weights.min():.2e})")
+    print(f"  [PASS] {model_name} tüm ağırlıklar negatif değil (min={weights.min():.2e})")
 
-    # Informative summary
+    # Bilgilendirici özet
     print(
-        f"         Non-zero: {(weights > 1e-6).sum()} / {len(weights)}, "
-        f"max={weights.max():.4f}"
+        f"         Sıfırdan büyük: {(weights > 1e-6).sum()} / {len(weights)}, "
+        f"maks={weights.max():.4f}"
     )
 
 
 def test_hrp_mi():
-    """Test HRP-MI model produces valid, distinct weights."""
+    """HRP-MI modelinin geçerli ve farklı ağırlıklar ürettiğini test eder."""
     print("=" * 60)
-    print("TEST: HRP_MI (Mutual Information distance)")
+    print("TEST: HRP_MI (Karşılıklı Bilgi mesafesi)")
     print("=" * 60)
 
     returns = _make_synthetic_returns()
@@ -79,9 +79,9 @@ def test_hrp_mi():
 
 
 def test_hrp_lw():
-    """Test HRP-LW model produces valid, distinct weights."""
+    """HRP-LW modelinin geçerli ve farklı ağırlıklar ürettiğini test eder."""
     print("=" * 60)
-    print("TEST: HRP_LW (Ledoit-Wolf covariance)")
+    print("TEST: HRP_LW (Ledoit-Wolf kovaryansı)")
     print("=" * 60)
 
     returns = _make_synthetic_returns()
@@ -93,9 +93,9 @@ def test_hrp_lw():
 
 
 def test_hrp_rmt():
-    """Test HRP-RMT model produces valid, distinct weights."""
+    """HRP-RMT modelinin geçerli ve farklı ağırlıklar ürettiğini test eder."""
     print("=" * 60)
-    print("TEST: HRP_RMT (RMT-filtered covariance)")
+    print("TEST: HRP_RMT (RMT filtrelenmiş kovaryans)")
     print("=" * 60)
 
     returns = _make_synthetic_returns()
@@ -107,9 +107,9 @@ def test_hrp_rmt():
 
 
 def test_all_variants_differ():
-    """Test that all four HRP variants produce mutually distinct weights."""
+    """Dört HRP varyantının tamamının birbirinden farklı ağırlıklar ürettiğini test eder."""
     print("=" * 60)
-    print("TEST: All HRP variants produce different weights")
+    print("TEST: Tüm HRP varyantları farklı ağırlıklar üretiyor")
     print("=" * 60)
 
     returns = _make_synthetic_returns()
@@ -125,20 +125,20 @@ def test_all_variants_differ():
     for name, model in models.items():
         all_weights[name] = model.get_weights(returns)
 
-    # Pairwise comparison: all should differ
+    # İkili karşılaştırma: tümü farklı olmalı
     names = list(all_weights.keys())
     for i in range(len(names)):
         for j in range(i + 1, len(names)):
             diff = (all_weights[names[i]] - all_weights[names[j]]).abs().max()
             assert diff > 1e-6, (
-                f"{names[i]} and {names[j]} produced identical weights "
-                f"(max diff={diff:.2e})"
+                f"{names[i]} ve {names[j]} aynı ağırlıkları üretti "
+                f"(maks fark={diff:.2e})"
             )
-            print(f"  [PASS] {names[i]} vs {names[j]}: max diff = {diff:.6f}")
+            print(f"  [PASS] {names[i]} vs {names[j]}: maks fark = {diff:.6f}")
 
-    # Print weight comparison table
+    # Ağırlık karşılaştırma tablosunu yazdır
     print()
-    print("  Weight comparison (top 5 assets by HRP weight):")
+    print("  Ağırlık karşılaştırması (HRP ağırlığına göre ilk 5 varlık):")
     df = pd.DataFrame(all_weights)
     top5 = df["HRP"].nlargest(5).index
     print(df.loc[top5].to_string(float_format="%.4f"))
@@ -154,5 +154,5 @@ if __name__ == "__main__":
     test_all_variants_differ()
 
     print("=" * 60)
-    print("ALL HRP VARIANT TESTS PASSED")
+    print("TÜM HRP VARYANT TESTLERİ BAŞARILI")
     print("=" * 60)

@@ -1,7 +1,7 @@
-"""Performance and risk metrics for portfolio backtests.
+"""Portföy backtestleri için performans ve risk metrikleri.
 
-All metrics are computed from scratch — no quantstats or empyrical.
-Returns are assumed to be simple (arithmetic) daily returns in TRY.
+Tüm metrikler sıfırdan hesaplanır — quantstats veya empyrical kullanılmaz.
+Getiriler TRY cinsinden basit (aritmetik) günlük getiriler olduğu varsayılır.
 """
 
 import logging
@@ -18,38 +18,38 @@ TRADING_DAYS_PER_YEAR = 252
 
 
 # =============================================================================
-# Core metric functions
+# Temel metrik fonksiyonları
 # =============================================================================
 
 
 def total_return(daily_returns: pd.Series) -> float:
-    """Compute total cumulative return over the full period.
+    """Tüm dönem boyunca toplam kümülatif getiriyi hesaplar.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        Total return as a decimal (e.g. 0.50 for 50 %).
+        Ondalık olarak toplam getiri (örn. %50 için 0.50).
     """
     return float((1.0 + daily_returns).prod() - 1.0)
 
 
 def cagr(daily_returns: pd.Series) -> float:
-    """Compute Compound Annual Growth Rate.
+    """Bileşik Yıllık Büyüme Oranını hesaplar.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        CAGR as a decimal.
+        Ondalık olarak CAGR.
     """
     n = len(daily_returns)
     if n == 0:
@@ -61,22 +61,22 @@ def cagr(daily_returns: pd.Series) -> float:
     return float(total ** (1.0 / years) - 1.0)
 
 
-# ``annual_return`` is an alias for cagr.
+# ``annual_return`` cagr için bir takma addır.
 annual_return = cagr
 
 
 def annual_volatility(daily_returns: pd.Series) -> float:
-    """Annualised standard deviation of daily returns.
+    """Günlük getirilerin yıllıklandırılmış standart sapması.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        Annualised volatility as a decimal.
+        Ondalık olarak yıllıklandırılmış volatilite.
     """
     if len(daily_returns) < 2:
         return float("nan")
@@ -84,17 +84,17 @@ def annual_volatility(daily_returns: pd.Series) -> float:
 
 
 def max_drawdown(daily_returns: pd.Series) -> float:
-    """Compute the maximum peak-to-trough drawdown.
+    """Maksimum tepe-çukur düşüşünü hesaplar.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        Maximum drawdown as a negative decimal (e.g. -0.30 for -30 %).
+        Negatif ondalık olarak maksimum drawdown (örn. -%30 için -0.30).
     """
     cum = (1.0 + daily_returns).cumprod()
     rolling_peak = cum.cummax()
@@ -103,20 +103,20 @@ def max_drawdown(daily_returns: pd.Series) -> float:
 
 
 def max_drawdown_duration_days(daily_returns: pd.Series) -> int:
-    """Compute the longest drawdown duration in trading days.
+    """En uzun drawdown süresini işlem günü olarak hesaplar.
 
-    Duration is measured from the last equity peak to recovery (or end of
-    series if recovery never occurs).
+    Süre, son öz sermaye zirvesinden toparlanmaya (veya seri sona ererse
+    serinin sonuna) kadar ölçülür.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     int
-        Number of trading days in the longest drawdown period.
+        En uzun drawdown dönemindeki işlem günü sayısı.
     """
     cum = (1.0 + daily_returns).cumprod()
     rolling_peak = cum.cummax()
@@ -134,17 +134,17 @@ def max_drawdown_duration_days(daily_returns: pd.Series) -> int:
 
 
 def calmar_ratio(daily_returns: pd.Series) -> float:
-    """Compute the Calmar ratio (CAGR / |Max Drawdown|).
+    """Calmar oranını hesaplar (CAGR / |Maksimum Drawdown|).
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        Calmar ratio, or NaN if max drawdown is zero.
+        Calmar oranı veya maksimum drawdown sıfırsa NaN.
     """
     _cagr = cagr(daily_returns)
     _mdd = max_drawdown(daily_returns)
@@ -154,17 +154,17 @@ def calmar_ratio(daily_returns: pd.Series) -> float:
 
 
 def var_95(daily_returns: pd.Series) -> float:
-    """Value at Risk at the 95 % confidence level (historical simulation).
+    """Yüzde 95 güven düzeyinde Riske Maruz Değer (tarihi simülasyon).
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        VaR as a negative decimal (e.g. -0.02 means -2 % daily loss).
+        Negatif ondalık olarak VaR (örn. günlük -%2 için -0.02).
     """
     if len(daily_returns) == 0:
         return float("nan")
@@ -172,17 +172,17 @@ def var_95(daily_returns: pd.Series) -> float:
 
 
 def cvar_95(daily_returns: pd.Series) -> float:
-    """Conditional Value at Risk (Expected Shortfall) at 95 % confidence.
+    """Yüzde 95 güvende Koşullu Riske Maruz Değer (Beklenen Kısa Düşüş).
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
 
     Returns
     -------
     float
-        CVaR as a negative decimal.
+        Negatif ondalık olarak CVaR.
     """
     if len(daily_returns) == 0:
         return float("nan")
@@ -197,19 +197,19 @@ def downside_deviation(
     daily_returns: pd.Series,
     target: float = 0.0,
 ) -> float:
-    """Annualised downside deviation below ``target``.
+    """``target`` altındaki yıllıklandırılmış aşağı yönlü sapma.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
     target:
-        Minimum acceptable return (default 0.0).
+        Minimum kabul edilebilir getiri (varsayılan 0.0).
 
     Returns
     -------
     float
-        Annualised downside deviation.
+        Yıllıklandırılmış aşağı yönlü sapma.
     """
     excess = daily_returns - target
     negative_excess = excess[excess < 0]
@@ -222,19 +222,19 @@ def sharpe_ratio(
     daily_returns: pd.Series,
     risk_free_rate: float = RISK_FREE_RATE,
 ) -> float:
-    """Annualised Sharpe ratio.
+    """Yıllıklandırılmış Sharpe oranı.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
     risk_free_rate:
-        Annualised risk-free rate (default from settings).
+        Yıllıklandırılmış risksiz faiz oranı (ayarlardan varsayılan).
 
     Returns
     -------
     float
-        Sharpe ratio, or NaN if volatility is zero.
+        Sharpe oranı veya volatilite sıfırsa NaN.
     """
     rf_daily = (1.0 + risk_free_rate) ** (1.0 / TRADING_DAYS_PER_YEAR) - 1.0
     excess = daily_returns - rf_daily
@@ -248,19 +248,19 @@ def sortino_ratio(
     daily_returns: pd.Series,
     risk_free_rate: float = RISK_FREE_RATE,
 ) -> float:
-    """Annualised Sortino ratio.
+    """Yıllıklandırılmış Sortino oranı.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
     risk_free_rate:
-        Annualised risk-free rate.
+        Yıllıklandırılmış risksiz faiz oranı.
 
     Returns
     -------
     float
-        Sortino ratio, or NaN if downside deviation is zero.
+        Sortino oranı veya aşağı yönlü sapma sıfırsa NaN.
     """
     rf_daily = (1.0 + risk_free_rate) ** (1.0 / TRADING_DAYS_PER_YEAR) - 1.0
     ann_excess = (daily_returns.mean() - rf_daily) * TRADING_DAYS_PER_YEAR
@@ -274,19 +274,19 @@ def information_ratio(
     daily_returns: pd.Series,
     benchmark_returns: pd.Series,
 ) -> float:
-    """Annualised Information Ratio relative to a benchmark.
+    """Kıyaslamaya göre yıllıklandırılmış Bilgi Oranı.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
     benchmark_returns:
-        Series of simple daily benchmark returns.  Will be aligned by index.
+        Basit günlük kıyaslama getirileri serisi. İndeks ile hizalanacaktır.
 
     Returns
     -------
     float
-        Information ratio, or NaN if tracking error is zero.
+        Bilgi oranı veya takip hatası sıfırsa NaN.
     """
     aligned_port, aligned_bench = daily_returns.align(benchmark_returns, join="inner")
     active = aligned_port - aligned_bench
@@ -297,17 +297,17 @@ def information_ratio(
 
 
 def avg_turnover(turnover_history: pd.Series) -> float:
-    """Average one-way turnover per rebalance.
+    """Yeniden dengeleme başına ortalama tek yönlü devir hızı.
 
     Parameters
     ----------
     turnover_history:
-        Series of turnover values (one per rebalance date).
+        Devir hızı değerleri serisi (yeniden dengeleme tarihi başına bir değer).
 
     Returns
     -------
     float
-        Mean one-way turnover as a decimal.
+        Ondalık olarak ortalama tek yönlü devir hızı.
     """
     if len(turnover_history) == 0:
         return float("nan")
@@ -315,17 +315,17 @@ def avg_turnover(turnover_history: pd.Series) -> float:
 
 
 def effective_n(weights: pd.Series) -> float:
-    """Effective number of independent bets (1 / HHI).
+    """Etkili bağımsız bahis sayısı (1 / HHI).
 
     Parameters
     ----------
     weights:
-        Portfolio weights (must sum to 1.0).
+        Portföy ağırlıkları (toplamı 1.0 olmalıdır).
 
     Returns
     -------
     float
-        Effective N.  Ranges from 1 (fully concentrated) to N (equal weight).
+        Etkili N. 1'den (tam yoğunlaşma) N'e (eşit ağırlık) kadar değişir.
     """
     w = weights.dropna()
     w = w[w > 0]
@@ -336,7 +336,7 @@ def effective_n(weights: pd.Series) -> float:
 
 
 # =============================================================================
-# Rolling metrics
+# Kayan metrikler
 # =============================================================================
 
 
@@ -344,36 +344,36 @@ def compute_rolling_metrics(
     daily_returns: pd.Series,
     window: int = 252,
 ) -> pd.DataFrame:
-    """Compute rolling Sharpe ratio, volatility, and drawdown.
+    """Kayan Sharpe oranı, volatilite ve drawdown hesaplar.
 
     Parameters
     ----------
     daily_returns:
-        Series of simple daily portfolio returns.
+        Basit günlük portföy getirileri serisi.
     window:
-        Rolling window in trading days (default 252 = 1 year).
+        İşlem günü cinsinden kayan pencere (varsayılan 252 = 1 yıl).
 
     Returns
     -------
     pd.DataFrame
-        Columns: ``rolling_sharpe``, ``rolling_vol``, ``rolling_drawdown``.
-        Index matches ``daily_returns.index``.  First ``window-1`` rows are NaN.
+        Sütunlar: ``rolling_sharpe``, ``rolling_vol``, ``rolling_drawdown``.
+        İndeks ``daily_returns.index`` ile eşleşir. İlk ``window-1`` satır NaN'dır.
     """
     rf_daily = (1.0 + RISK_FREE_RATE) ** (1.0 / TRADING_DAYS_PER_YEAR) - 1.0
 
     rolling_mean = daily_returns.rolling(window).mean()
     rolling_std = daily_returns.rolling(window).std(ddof=1)
 
-    # Rolling Sharpe
+    # Kayan Sharpe
     with np.errstate(invalid="ignore", divide="ignore"):
         rolling_sharpe = (
             (rolling_mean - rf_daily) / rolling_std * np.sqrt(TRADING_DAYS_PER_YEAR)
         )
 
-    # Rolling volatility (annualised)
+    # Kayan volatilite (yıllıklandırılmış)
     rolling_vol = rolling_std * np.sqrt(TRADING_DAYS_PER_YEAR)
 
-    # Rolling max drawdown
+    # Kayan maksimum drawdown
     cum = (1.0 + daily_returns).cumprod()
     rolling_peak = cum.rolling(window, min_periods=1).max()
     rolling_dd = cum / rolling_peak - 1.0
@@ -389,7 +389,7 @@ def compute_rolling_metrics(
 
 
 # =============================================================================
-# Summary table
+# Özet tablo
 # =============================================================================
 
 
@@ -397,25 +397,25 @@ def compute_metrics(
     backtest_result: dict,
     benchmark_returns: pd.Series | None = None,
 ) -> dict[str, float]:
-    """Compute the full set of metrics from a backtest result dict.
+    """Bir backtest sonuç sözlüğünden tam metrik kümesini hesaplar.
 
     Parameters
     ----------
     backtest_result:
-        Output dict from :func:`~src.backtester.run_backtest`.
+        :func:`~src.backtester.run_backtest`'ten gelen çıktı sözlüğü.
     benchmark_returns:
-        Optional benchmark daily returns for information ratio.
+        Bilgi oranı için isteğe bağlı kıyaslama günlük getirileri.
 
     Returns
     -------
     dict[str, float]
-        Mapping of metric name to value.
+        Metrik adından değere eşleme.
     """
     dr = backtest_result["daily_returns"]
     to = backtest_result["turnover_history"]
     wh = backtest_result["weights_history"]
 
-    # Average effective N across rebalances
+    # Yeniden dengelemeler boyunca ortalama etkili N
     avg_eff_n = float(wh.apply(effective_n, axis=1).mean()) if not wh.empty else float("nan")
 
     metrics: dict[str, float] = {
@@ -445,20 +445,20 @@ def generate_summary_table(
     results_dict: dict[str, dict],
     benchmark_returns: pd.Series | None = None,
 ) -> pd.DataFrame:
-    """Build a formatted summary DataFrame suitable for the thesis table.
+    """Tez tablosuna uygun biçimlendirilmiş özet DataFrame oluşturur.
 
     Parameters
     ----------
     results_dict:
-        Mapping of model name → backtest result dict (from
-        :func:`~src.backtester.run_backtest`).
+        Model adından backtest sonuç sözlüğüne eşleme
+        (:func:`~src.backtester.run_backtest`'ten).
     benchmark_returns:
-        Optional benchmark daily returns for information ratio.
+        Bilgi oranı için isteğe bağlı kıyaslama günlük getirileri.
 
     Returns
     -------
     pd.DataFrame
-        Rows = metrics, columns = model names.  Numeric formatting applied.
+        Satırlar = metrikler, sütunlar = model adları. Sayısal biçimlendirme uygulanmış.
     """
     all_metrics: dict[str, dict[str, float]] = {}
     for model_name, result in results_dict.items():
@@ -466,23 +466,23 @@ def generate_summary_table(
 
     df = pd.DataFrame(all_metrics)
 
-    # Human-readable row labels
+    # Okunabilir satır etiketleri
     label_map = {
-        "total_return": "Total Return",
+        "total_return": "Toplam Getiri",
         "cagr": "CAGR",
-        "annual_return": "Annual Return",
-        "annual_volatility": "Annual Volatility",
-        "max_drawdown": "Max Drawdown",
-        "max_drawdown_duration_days": "Max DD Duration (days)",
-        "calmar_ratio": "Calmar Ratio",
-        "var_95": "VaR 95%",
-        "cvar_95": "CVaR 95%",
-        "downside_deviation": "Downside Deviation",
-        "sharpe_ratio": "Sharpe Ratio",
-        "sortino_ratio": "Sortino Ratio",
-        "information_ratio": "Information Ratio",
-        "avg_turnover": "Avg Turnover",
-        "avg_effective_n": "Avg Effective N",
+        "annual_return": "Yıllık Getiri",
+        "annual_volatility": "Yıllık Volatilite",
+        "max_drawdown": "Maksimum Drawdown",
+        "max_drawdown_duration_days": "Maks. DD Süresi (gün)",
+        "calmar_ratio": "Calmar Oranı",
+        "var_95": "VaR %95",
+        "cvar_95": "CVaR %95",
+        "downside_deviation": "Aşağı Yönlü Sapma",
+        "sharpe_ratio": "Sharpe Oranı",
+        "sortino_ratio": "Sortino Oranı",
+        "information_ratio": "Bilgi Oranı",
+        "avg_turnover": "Ort. Devir Hızı",
+        "avg_effective_n": "Ort. Etkili N",
     }
     df.index = [label_map.get(idx, idx) for idx in df.index]
     return df

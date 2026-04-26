@@ -1,14 +1,14 @@
-"""Distance metrics for hierarchical clustering of financial assets.
+"""Finansal varlıkların hiyerarşik kümelenmesi için uzaklık metrikleri.
 
-Provides two distance metrics used by HRP and related clustering-based
-portfolio models:
+HRP ve ilgili kümeleme tabanlı portföy modellerinin kullandığı iki uzaklık
+metriği sunar:
 
-1. **Correlation distance** — a metric derived from Pearson correlation.
-2. **Mutual information distance** — a non-linear metric based on normalised
-   mutual information, capable of capturing non-linear dependence structures.
+1. **Korelasyon uzaklığı** — Pearson korelasyonundan türetilen bir metrik.
+2. **Karşılıklı bilgi uzaklığı** — Doğrusal olmayan bağımlılık yapılarını
+   yakalayabilen, normalleştirilmiş karşılıklı bilgiye dayalı doğrusal olmayan metrik.
 
-Both functions return **condensed distance matrices** compatible with
-:func:`scipy.cluster.hierarchy.linkage`.
+Her iki fonksiyon da :func:`scipy.cluster.hierarchy.linkage` ile uyumlu
+**yoğun uzaklık matrisleri** döndürür.
 """
 
 import logging
@@ -22,82 +22,82 @@ logger = logging.getLogger(__name__)
 
 
 # =============================================================================
-# 1. Correlation distance
+# 1. Korelasyon uzaklığı
 # =============================================================================
 
 
 def correlation_distance(returns: pd.DataFrame) -> np.ndarray:
-    """Compute the correlation-based distance matrix.
+    """Korelasyon tabanlı uzaklık matrisini hesaplar.
 
-    For each pair of assets *(i, j)* with Pearson correlation ρ_{ij}:
+    *(i, j)* varlık çifti için Pearson korelasyonu ρ_{ij} verildiğinde:
 
     .. math::
 
         d_{ij} = \\sqrt{\\tfrac{1}{2}(1 - \\rho_{ij})}
 
-    This is a proper metric on [0, 1]:  d = 0 when ρ = 1 (perfectly correlated),
-    d = 1 when ρ = −1.
+    Bu [0, 1] üzerinde uygun bir metriktir: ρ = 1 iken d = 0 (tam korelasyon),
+    ρ = −1 iken d = 1.
 
     Parameters
     ----------
     returns:
-        DataFrame of daily simple returns, shape ``(T, N)``.
+        Günlük basit getiriler DataFrame'i, boyut ``(T, N)``.
 
     Returns
     -------
     np.ndarray
-        Condensed distance matrix of length ``N*(N-1)/2``, compatible with
-        :func:`scipy.cluster.hierarchy.linkage`.
+        :func:`scipy.cluster.hierarchy.linkage` ile uyumlu ``N*(N-1)/2``
+        uzunluklu yoğun uzaklık matrisi.
     """
     corr = returns.corr().values
-    # Clip to [-1, 1] to avoid numerical issues with sqrt
+    # Sqrt ile sayısal sorunları önlemek için [-1, 1] aralığına kırp
     corr = np.clip(corr, -1.0, 1.0)
     dist_matrix = np.sqrt(0.5 * (1.0 - corr))
-    # Ensure exact zero diagonal and symmetry
+    # Tam sıfır köşegen ve simetriyi sağla
     np.fill_diagonal(dist_matrix, 0.0)
     dist_matrix = (dist_matrix + dist_matrix.T) / 2.0
     return squareform(dist_matrix, checks=False)
 
 
 # =============================================================================
-# 2. Mutual information distance
+# 2. Karşılıklı bilgi uzaklığı
 # =============================================================================
 
 
 def _discretize(x: np.ndarray, n_bins: int) -> np.ndarray:
-    """Discretize a 1-D array into equal-frequency (quantile) bins.
+    """Tek boyutlu bir diziyi eşit frekanslı (kantil) bölmelere ayırır.
 
     Parameters
     ----------
     x:
-        Array of continuous values.
+        Sürekli değerler dizisi.
     n_bins:
-        Number of bins.
+        Bölme sayısı.
 
     Returns
     -------
     np.ndarray
-        Integer bin labels in [0, n_bins).
+        [0, n_bins) aralığında tamsayı bölme etiketleri.
     """
-    # Use quantile-based binning for equal-frequency bins
+    # Eşit frekanslı bölmeler için kantil tabanlı bölümleme kullan
     bins = np.quantile(x, np.linspace(0, 1, n_bins + 1))
-    # np.digitize returns 1-indexed; shift to 0-indexed and clip
+    # np.digitize 1-indeksli döndürür; 0-indeksli'ye kaydır ve kırp
     labels = np.digitize(x, bins[1:-1], right=False)
     return labels
 
 
 def _entropy(labels: np.ndarray) -> float:
-    """Compute Shannon entropy H(X) in nats from discrete labels.
+    """Ayrık etiketlerden nat cinsinden Shannon entropisini H(X)'i hesaplar.
 
     Parameters
     ----------
     labels:
-        Integer array of bin labels.
+        Bölme etiketleri tamsayı dizisi.
 
     Returns
     -------
     float
-        Shannon entropy. Returns 0.0 if the distribution is degenerate.
+        Shannon entropisi. Dağılım dejenere ise 0.0 döndürür.
     """
     _, counts = np.unique(labels, return_counts=True)
     probs = counts / counts.sum()
@@ -109,44 +109,44 @@ def mutual_information_distance(
     returns: pd.DataFrame,
     n_bins: int = 30,
 ) -> np.ndarray:
-    """Compute the normalised mutual information distance matrix.
+    """Normalleştirilmiş karşılıklı bilgi uzaklık matrisini hesaplar.
 
-    For each pair of assets *(i, j)*:
+    *(i, j)* varlık çifti için:
 
-    1. Discretize daily returns into ``n_bins`` equal-frequency bins.
-    2. Compute mutual information MI(i, j) using
-       :func:`sklearn.metrics.mutual_info_score`.
-    3. Normalise:  NMI(i, j) = MI(i, j) / √(H(i) × H(j)).
-    4. Distance:   d_{ij} = √(1 − NMI(i, j)²).
+    1. Günlük getirileri ``n_bins`` eşit frekanslı bölmeye ayır.
+    2. :func:`sklearn.metrics.mutual_info_score` kullanarak karşılıklı
+       bilgi MI(i, j)'yi hesapla.
+    3. Normalleştir:  NMI(i, j) = MI(i, j) / √(H(i) × H(j)).
+    4. Uzaklık:   d_{ij} = √(1 − NMI(i, j)²).
 
-    This yields d = 0 for perfectly dependent series and d = 1 for independent
-    series.  The squaring inside the sqrt ensures the result is a proper metric.
+    Bu, tam bağımlı seriler için d = 0, bağımsız seriler için d = 1 verir.
+    Sqrt içindeki kareleme sonucun uygun bir metrik olmasını sağlar.
 
     Parameters
     ----------
     returns:
-        DataFrame of daily simple returns, shape ``(T, N)``.
+        Günlük basit getiriler DataFrame'i, boyut ``(T, N)``.
     n_bins:
-        Number of equal-frequency bins for discretization (default 30).
+        Ayrıklaştırma için eşit frekanslı bölme sayısı (varsayılan 30).
 
     Returns
     -------
     np.ndarray
-        Condensed distance matrix of length ``N*(N-1)/2``, compatible with
-        :func:`scipy.cluster.hierarchy.linkage`.
+        :func:`scipy.cluster.hierarchy.linkage` ile uyumlu ``N*(N-1)/2``
+        uzunluklu yoğun uzaklık matrisi.
     """
     N = returns.shape[1]
     values = returns.values  # (T, N)
 
-    # Pre-discretize all columns
+    # Tüm sütunları önceden ayrıklaştır
     discretized = np.column_stack(
         [_discretize(values[:, i], n_bins) for i in range(N)]
     )
 
-    # Pre-compute entropies
+    # Entropileri önceden hesapla
     entropies = np.array([_entropy(discretized[:, i]) for i in range(N)])
 
-    # Build full distance matrix
+    # Tam uzaklık matrisini oluştur
     dist_matrix = np.zeros((N, N))
 
     for i in range(N):
@@ -155,15 +155,15 @@ def mutual_information_distance(
             h_i = entropies[i]
             h_j = entropies[j]
 
-            # Normalise MI
+            # MI'yı normalleştir
             denom = np.sqrt(h_i * h_j)
             if denom < 1e-12 or mi < 0:
                 nmi = 0.0
             else:
                 nmi = mi / denom
-                nmi = min(nmi, 1.0)  # clip numerical overshoot
+                nmi = min(nmi, 1.0)  # sayısal taşmayı kırp
 
-            # Distance
+            # Uzaklık
             d = np.sqrt(1.0 - nmi ** 2)
             dist_matrix[i, j] = d
             dist_matrix[j, i] = d
@@ -172,7 +172,7 @@ def mutual_information_distance(
 
 
 # =============================================================================
-# Utility
+# Yardımcı
 # =============================================================================
 
 
@@ -181,22 +181,23 @@ def distance_to_square(
     n: int,
     labels: list[str] | None = None,
 ) -> pd.DataFrame:
-    """Convert a condensed distance matrix to a labelled square DataFrame.
+    """Yoğun uzaklık matrisini etiketlenmiş kare DataFrame'e dönüştürür.
 
     Parameters
     ----------
     condensed:
-        Condensed distance matrix from :func:`correlation_distance` or
-        :func:`mutual_information_distance`.
+        :func:`correlation_distance` veya :func:`mutual_information_distance`
+        tarafından üretilen yoğun uzaklık matrisi.
     n:
-        Number of items (assets).
+        Öğe (varlık) sayısı.
     labels:
-        Optional list of ``n`` labels for rows/columns (e.g. ticker symbols).
+        Satırlar/sütunlar için ``n`` etiket içeren isteğe bağlı liste
+        (örn. ticker sembolleri).
 
     Returns
     -------
     pd.DataFrame
-        Square distance matrix with labelled axes.
+        Etiketlenmiş eksenli kare uzaklık matrisi.
     """
     square = squareform(condensed)
     if labels is not None:

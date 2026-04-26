@@ -1,14 +1,14 @@
-"""Global configuration parameters for the BIST100 portfolio optimization thesis."""
+"""BIST100 portföy optimizasyonu tezi için global yapılandırma parametreleri."""
 
 from pathlib import Path
 
 # =============================================================================
-# Backtest Parameters
+# Backtest Parametreleri
 # =============================================================================
 BACKTEST_START = "2018-01-01"
 BACKTEST_END = "2024-12-31"
 LOOKBACK_DAYS = 252
-REBALANCE_FREQ = "MS"  # Month-start pandas frequency
+REBALANCE_FREQ = "MS"  # Ay başı pandas frekansı
 TOP_N_STOCKS = 100
 TRANSACTION_COST_BPS = 15
 MIN_HISTORY_DAYS = 126
@@ -16,7 +16,7 @@ RISK_FREE_RATE = 0.0
 RANDOM_SEED = 42
 
 # =============================================================================
-# Directory Paths
+# Dizin Yolları
 # =============================================================================
 ROOT_DIR = Path(__file__).parent.parent
 DATA_DIR = ROOT_DIR / "data"
@@ -24,11 +24,11 @@ RESULTS_DIR = ROOT_DIR / "results"
 CACHE_DIR = DATA_DIR / "cache"
 
 # =============================================================================
-# BIST100 Ticker Symbols (Yahoo Finance, .IS suffix)
+# BIST100 Ticker Sembolleri (Yahoo Finance, .IS eki)
 # =============================================================================
 BIST100_TICKERS = [
     # =========================================================================
-    # Banking & Finance
+    # Bankacılık ve Finans
     # =========================================================================
     "GARAN.IS",   # Garanti BBVA
     "AKBNK.IS",   # Akbank
@@ -43,7 +43,7 @@ BIST100_TICKERS = [
     "ICBCT.IS",   # ICBC Turkey
     "ISMEN.IS",   # İş Yatırım Menkul
     # =========================================================================
-    # Holding & Conglomerates
+    # Holding ve Konglomeratlar
     # =========================================================================
     "KCHOL.IS",   # Koç Holding
     "SAHOL.IS",   # Sabancı Holding
@@ -55,7 +55,7 @@ BIST100_TICKERS = [
     "GLYHO.IS",   # Global Yatırım Holding
     "LOGO.IS",    # Logo Yazılım
     # =========================================================================
-    # Telecom & Technology
+    # Telekomünikasyon ve Teknoloji
     # =========================================================================
     "TCELL.IS",   # Turkcell
     "TTKOM.IS",   # Türk Telekom
@@ -67,7 +67,7 @@ BIST100_TICKERS = [
     "PENTA.IS",   # Penta Teknoloji
     "PAPIL.IS",   # Papilon Savunma
     # =========================================================================
-    # Energy & Utilities
+    # Enerji ve Kamu Hizmetleri
     # =========================================================================
     "TUPRS.IS",   # Tüpraş
     "AKSEN.IS",   # Aksen Enerji
@@ -79,7 +79,7 @@ BIST100_TICKERS = [
     "AYDEM.IS",   # Aydem Yenilenebilir Enerji
     "ODAS.IS",    # Odaş Elektrik
     # =========================================================================
-    # Metals, Mining & Steel
+    # Metaller, Madencilik ve Çelik
     # =========================================================================
     "EREGL.IS",   # Ereğli Demir Çelik
     "KRDMD.IS",   # Kardemir D
@@ -89,13 +89,13 @@ BIST100_TICKERS = [
     "IPEKE.IS",   # İpek Doğal Enerji
     "SARKY.IS",   # Sarkuysan
     # =========================================================================
-    # Aviation & Transportation
+    # Havacılık ve Taşımacılık
     # =========================================================================
     "THYAO.IS",   # Turkish Airlines
     "PGSUS.IS",   # Pegasus
     "CLEBI.IS",   # Çelebi Hava Servisi
     # =========================================================================
-    # Retail & Consumer
+    # Perakende ve Tüketici
     # =========================================================================
     "BIMAS.IS",   # BİM Birleşik Mağazalar
     "MGROS.IS",   # Migros
@@ -108,7 +108,7 @@ BIST100_TICKERS = [
     "YATAS.IS",   # Yataş
     "VAKKO.IS",   # Vakko Tekstil
     # =========================================================================
-    # Agriculture & Food
+    # Tarım ve Gıda
     # =========================================================================
     "BANVT.IS",   # Banvit
     "TBORG.IS",   # Türk Tuborg
@@ -116,7 +116,7 @@ BIST100_TICKERS = [
     "GUBRF.IS",   # Gübre Fabrikaları
     "KENT.IS",    # Kent Gıda
     # =========================================================================
-    # Automotive
+    # Otomotiv
     # =========================================================================
     "FROTO.IS",   # Ford Otosan
     "TOASO.IS",   # Tofaş
@@ -125,7 +125,7 @@ BIST100_TICKERS = [
     "KARSN.IS",   # Karsan Otomotiv
     "TTRAK.IS",   # Türk Traktör
     # =========================================================================
-    # Construction, Cement & Real Estate
+    # İnşaat, Çimento ve Gayrimenkul
     # =========================================================================
     "EKGYO.IS",   # Emlak Konut GYO
     "ISGYO.IS",   # İş GYO
@@ -142,7 +142,7 @@ BIST100_TICKERS = [
     "GOLTS.IS",   # Göltaş Çimento
     "MRDIN.IS",   # Mardin Çimento
     # =========================================================================
-    # Chemicals, Glass & Industrials
+    # Kimyasallar, Cam ve Sanayi
     # =========================================================================
     "PETKM.IS",   # Petkim
     "SASA.IS",    # Sasa Polyester
@@ -153,26 +153,26 @@ BIST100_TICKERS = [
     "KORDS.IS",   # Kordsa
     "EGEEN.IS",   # Ege Endüstri
     # =========================================================================
-    # White Goods & Electronics
+    # Beyaz Eşya ve Elektronik
     # =========================================================================
     "ARCLK.IS",   # Arçelik
     "VESBE.IS",   # Vestel Beyaz Eşya
     "VESTL.IS",   # Vestel
     # =========================================================================
-    # Insurance & Pensions
+    # Sigorta ve Emeklilik
     # =========================================================================
     "ANHYT.IS",   # Anadolu Hayat Emeklilik
     "AKGRT.IS",   # Aksigorta
     "TURSG.IS",   # Türkiye Sigorta
     # =========================================================================
-    # Healthcare & Pharma
+    # Sağlık ve İlaç
     # =========================================================================
     "ECILC.IS",   # Eczacıbaşı İlaç
     "DEVA.IS",    # Deva Holding
     "MPARK.IS",   # MLP Sağlık
     "SELEC.IS",   # Selçuk Ecza
     # =========================================================================
-    # Other / Misc
+    # Diğer / Çeşitli
     # =========================================================================
     "PRKME.IS",   # Park Elektrik
     "CEMTS.IS",   # Çemtaş Çelik
@@ -188,6 +188,6 @@ BIST100_TICKERS = [
     "KUYAS.IS",   # Kuyumcukent
 ]
 
-# Deduplicate while preserving order
+# Sırayı koruyarak tekrarlananları kaldır
 _seen = set()
 BIST100_TICKERS = [t for t in BIST100_TICKERS if not (t in _seen or _seen.add(t))]

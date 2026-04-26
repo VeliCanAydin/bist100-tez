@@ -1,14 +1,14 @@
-"""Validation tests for the XGBoost-enhanced HRP model (XGB_HRP).
+"""XGBoost geliştirilmiş HRP modeli (XGB_HRP) için doğrulama testleri.
 
-Tests on synthetic data with enough history for feature engineering and
-XGBoost training.  Verifies:
+Özellik mühendisliği ve XGBoost eğitimi için yeterli geçmişe sahip
+sentetik veriler üzerinde testler. Doğrular:
 
-1. Feature engineering produces correct shape and no NaN values (after
-   warm-up rows are dropped).
-2. The model produces valid weights (sum to 1, non-negative) on
-   synthetic data.
-3. Weights differ from plain HRP (the XGBoost tilt is active).
-4. Fallback to pure HRP works when there is insufficient history.
+1. Özellik mühendisliği doğru şekil ve NaN değer içermiyor (ısınma
+   satırları kaldırıldıktan sonra).
+2. Model sentetik veriler üzerinde geçerli ağırlıklar üretiyor
+   (1'e topla, negatif olmayan).
+3. Ağırlıklar saf HRP'den farklı (XGBoost eğimi aktif).
+4. Yetersiz geçmişte saf HRP'ye geri dönüş çalışıyor.
 """
 
 import logging
@@ -25,33 +25,33 @@ def _make_synthetic_returns(
     n_assets: int = 15,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate synthetic daily returns with realistic correlation structure.
+    """Gerçekçi korelasyon yapısıyla sentetik günlük getiriler üretir.
 
     Parameters
     ----------
     n_days:
-        Number of trading days.
+        İşlem günü sayısı.
     n_assets:
-        Number of assets.
+        Varlık sayısı.
     seed:
-        Random seed for reproducibility.
+        Tekrarlanabilirlik için rastgele tohum.
 
     Returns
     -------
     pd.DataFrame
-        Synthetic daily simple returns, shape ``(n_days, n_assets)``.
+        Sentetik günlük basit getiriler, boyut ``(n_days, n_assets)``.
     """
     rng = np.random.default_rng(seed)
 
-    # Random positive-definite covariance via Wishart-like construction
+    # Wishart benzeri yapıyla rastgele pozitif-tanımlı kovaryans
     A = rng.standard_normal((n_assets, n_assets))
     cov_daily = (A @ A.T) / n_days
-    # Scale to realistic daily vol range (1-3% daily)
+    # Gerçekçi günlük volatilite aralığına ölçekle (%1-3 günlük)
     vols = rng.uniform(0.01, 0.03, n_assets)
     D = np.diag(vols / np.sqrt(np.diag(cov_daily)))
     cov_daily = D @ cov_daily @ D
 
-    # Positive mean returns (annualised 5-20%)
+    # Pozitif ortalama getiriler (yıllık %5-20)
     mu_daily = rng.uniform(0.05, 0.20, n_assets) / 252
 
     returns = rng.multivariate_normal(mu_daily, cov_daily, size=n_days)
@@ -60,46 +60,46 @@ def _make_synthetic_returns(
 
 
 def _validate_weights(weights: pd.Series, model_name: str) -> None:
-    """Assert that weights satisfy long-only constraints.
+    """Ağırlıkların yalnızca uzun pozisyon kısıtlarını karşıladığını doğrular.
 
     Parameters
     ----------
     weights:
-        Portfolio weights indexed by ticker.
+        Ticker'a göre indekslenmiş portföy ağırlıkları.
     model_name:
-        Model name for log messages.
+        Log mesajları için model adı.
     """
-    # Sum to 1
+    # 1'e topla
     assert abs(weights.sum() - 1.0) < 1e-8, (
-        f"{model_name}: weights sum to {weights.sum()}, expected 1.0"
+        f"{model_name}: ağırlıklar {weights.sum()}'e topladı, beklenen 1.0"
     )
-    print(f"  [PASS] {model_name} weights sum to {weights.sum():.10f}")
+    print(f"  [PASS] {model_name} ağırlıkları {weights.sum():.10f}'e toplandı")
 
-    # Non-negative
+    # Negatif olmayan
     assert (weights >= -1e-10).all(), (
-        f"{model_name}: negative weights found: {weights[weights < 0]}"
+        f"{model_name}: negatif ağırlıklar bulundu: {weights[weights < 0]}"
     )
     print(
-        f"  [PASS] {model_name} all weights non-negative "
+        f"  [PASS] {model_name} tüm ağırlıklar negatif değil "
         f"(min={weights.min():.2e})"
     )
 
-    # Informative summary
+    # Bilgilendirici özet
     print(
-        f"         Non-zero: {(weights > 1e-6).sum()} / {len(weights)}, "
-        f"max={weights.max():.4f}"
+        f"         Sıfırdan büyük: {(weights > 1e-6).sum()} / {len(weights)}, "
+        f"maks={weights.max():.4f}"
     )
 
 
 # ====================================================================
-# Test 1: Feature engineering
+# Test 1: Özellik mühendisliği
 # ====================================================================
 
 
 def test_feature_engineering():
-    """Feature engineering produces correct shape and no NaNs."""
+    """Özellik mühendisliği doğru şekil ve NaN yok üretiyor."""
     print("=" * 60)
-    print("TEST: Feature engineering (shape, no NaN)")
+    print("TEST: Özellik mühendisliği (şekil, NaN yok)")
     print("=" * 60)
 
     returns = _make_synthetic_returns(n_days=252, n_assets=10)
@@ -114,37 +114,37 @@ def test_feature_engineering():
         "relative_strength",
     ]
 
-    # All feature columns present
+    # Tüm özellik sütunları mevcut
     for col in feature_cols:
-        assert col in panel.columns, f"Missing feature column: {col}"
-    print("  [PASS] All 10 feature columns present")
+        assert col in panel.columns, f"Eksik özellik sütunu: {col}"
+    print("  [PASS] 10 özellik sütununun tamamı mevcut")
 
-    # No NaN in feature columns after warm-up drop
+    # Isınma satırları kaldırıldıktan sonra özellik sütunlarında NaN yok
     nan_count = panel[feature_cols].isna().sum().sum()
-    assert nan_count == 0, f"Found {nan_count} NaN values in features"
-    print(f"  [PASS] No NaN values in features ({len(panel)} panel rows)")
+    assert nan_count == 0, f"Özelliklerde {nan_count} NaN değeri bulundu"
+    print(f"  [PASS] Özelliklerde NaN değeri yok ({len(panel)} panel satırı)")
 
-    # Panel should have rows for multiple assets and dates
+    # Panel birden fazla varlık ve tarih için satırlara sahip olmalı
     n_tickers = panel["ticker"].nunique()
     n_dates = panel["date_idx"].nunique()
-    assert n_tickers == 10, f"Expected 10 tickers, got {n_tickers}"
-    assert n_dates > 50, f"Expected > 50 valid dates, got {n_dates}"
+    assert n_tickers == 10, f"10 ticker beklendi, {n_tickers} bulundu"
+    assert n_dates > 50, f"50'den fazla geçerli tarih beklendi, {n_dates} bulundu"
     print(
-        f"  [PASS] Panel shape: {n_tickers} tickers x {n_dates} dates "
-        f"= {len(panel)} rows"
+        f"  [PASS] Panel şekli: {n_tickers} ticker x {n_dates} tarih "
+        f"= {len(panel)} satır"
     )
     print()
 
 
 # ====================================================================
-# Test 2: Valid weights on adequate data
+# Test 2: Yeterli veriyle geçerli ağırlıklar
 # ====================================================================
 
 
 def test_valid_weights():
-    """Model produces valid weights on synthetic data with enough history."""
+    """Model yeterli geçmişe sahip sentetik veriler üzerinde geçerli ağırlıklar üretiyor."""
     print("=" * 60)
-    print("TEST: XGB_HRP valid weights (252 days, 15 assets)")
+    print("TEST: XGB_HRP geçerli ağırlıklar (252 gün, 15 varlık)")
     print("=" * 60)
 
     returns = _make_synthetic_returns(n_days=252, n_assets=15)
@@ -156,14 +156,14 @@ def test_valid_weights():
 
 
 # ====================================================================
-# Test 3: Weights differ from plain HRP
+# Test 3: Ağırlıklar saf HRP'den farklı
 # ====================================================================
 
 
 def test_weights_differ_from_hrp():
-    """XGB_HRP weights differ from plain HRP (XGBoost is doing something)."""
+    """XGB_HRP ağırlıkları saf HRP'den farklı (XGBoost bir şey yapıyor)."""
     print("=" * 60)
-    print("TEST: XGB_HRP weights differ from plain HRP")
+    print("TEST: XGB_HRP ağırlıkları saf HRP'den farklı")
     print("=" * 60)
 
     returns = _make_synthetic_returns(n_days=252, n_assets=15)
@@ -179,18 +179,17 @@ def test_weights_differ_from_hrp():
 
     diff = (w_hrp - w_xgb).abs().max()
 
-    # If XGBoost trained successfully the weights must differ.  If not
-    # (e.g. insufficient panel rows), the model falls back to HRP and
-    # the two will still differ because XGB_HRP uses Ledoit-Wolf
-    # covariance while plain HRP uses sample covariance.
+    # XGBoost başarıyla eğitildiyse ağırlıklar farklı olmalı. Değilse
+    # (yetersiz panel satırı vb.) model HRP'ye geri döner ama
+    # XGB_HRP Ledoit-Wolf kovaryansı kullandığından yine de farklı olur.
     assert diff > 1e-6, (
-        f"HRP and XGB_HRP produced identical weights (max diff={diff:.2e})"
+        f"HRP ve XGB_HRP aynı ağırlıkları üretti (maks fark={diff:.2e})"
     )
-    print(f"  [PASS] HRP vs XGB_HRP max weight diff = {diff:.6f}")
+    print(f"  [PASS] HRP vs XGB_HRP maks ağırlık farkı = {diff:.6f}")
 
-    # Print side-by-side comparison for the top 5 assets
+    # İlk 5 varlık için yan yana karşılaştırmayı yazdır
     print()
-    print("  Weight comparison (top 5 by XGB_HRP weight):")
+    print("  Ağırlık karşılaştırması (XGB_HRP ağırlığına göre ilk 5 varlık):")
     df = pd.DataFrame({"HRP": w_hrp, "XGB_HRP": w_xgb})
     top5 = df["XGB_HRP"].nlargest(5).index
     print(df.loc[top5].to_string(float_format="%.4f"))
@@ -198,29 +197,29 @@ def test_weights_differ_from_hrp():
 
 
 # ====================================================================
-# Test 4: Fallback with insufficient history
+# Test 4: Yetersiz geçmişle geri dönüş
 # ====================================================================
 
 
 def test_fallback_short_history():
-    """Model falls back to HRP weights when history is too short for XGBoost."""
+    """Geçmiş XGBoost için çok kısa olduğunda model HRP ağırlıklarına geri dönüyor."""
     print("=" * 60)
-    print("TEST: XGB_HRP fallback with short history (50 days)")
+    print("TEST: XGB_HRP kısa geçmişle geri dönüş (50 gün)")
     print("=" * 60)
 
-    # 50 days is not enough for 126-day momentum and forward target
+    # 50 gün 126 günlük momentum ve ileri hedef için yeterli değil
     returns = _make_synthetic_returns(n_days=50, n_assets=10)
     model = XGBHRPModel()
     weights = model.get_weights(returns)
     _validate_weights(weights, "XGB_HRP_fallback")
 
-    # Should still produce valid weights via fallback
-    print("  [PASS] Fallback produced valid weights with only 50 days")
+    # Geri dönüş yoluyla yine de geçerli ağırlıklar üretmeli
+    print("  [PASS] Geri dönüş yalnızca 50 günle geçerli ağırlıklar üretti")
     print()
 
 
 # ====================================================================
-# Main runner
+# Ana çalıştırıcı
 # ====================================================================
 
 
@@ -233,5 +232,5 @@ if __name__ == "__main__":
     test_fallback_short_history()
 
     print("=" * 60)
-    print("ALL XGB_HRP TESTS PASSED")
+    print("TÜM XGB_HRP TESTLERİ BAŞARILI")
     print("=" * 60)

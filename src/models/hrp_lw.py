@@ -1,10 +1,10 @@
-"""HRP with Ledoit-Wolf shrinkage covariance.
+"""Ledoit-Wolf kovaryans küçültmeli HRP.
 
-Uses the standard correlation distance for clustering but replaces the
-sample covariance matrix with the Ledoit-Wolf shrinkage estimator for
-the recursive bisection step.  This reduces estimation error in the
-risk allocation when the number of assets is large relative to the
-lookback window.
+Kümeleme için standart korelasyon mesafesini kullanır; ancak özyinelemeli
+ikiye bölme adımında örnek kovaryans matrisini Ledoit-Wolf küçültme
+tahmincisiyle değiştirir. Bu, varlık sayısının geriye bakış penceresine
+göre büyük olduğu durumlarda tahmin hatasını azaltarak daha kararlı
+ağırlık dağılımları üretir.
 """
 
 import logging
@@ -20,23 +20,23 @@ logger = logging.getLogger(__name__)
 
 
 class HRPLW(BaseModel, HRPBase):
-    """HRP using Ledoit-Wolf shrinkage covariance for bisection.
+    """Bisection için Ledoit-Wolf küçültme kovaryansı kullanan HRP.
 
-    The clustering hierarchy is identical to base HRP (correlation distance),
-    but the covariance matrix fed into recursive bisection uses optimal
-    linear shrinkage, producing more stable weight allocations.
+    Kümeleme hiyerarşisi temel HRP ile aynıdır (korelasyon mesafesi),
+    ancak özyinelemeli ikiye bölmeye beslenen kovaryans matrisi, optimal
+    doğrusal küçültme kullanarak daha kararlı ağırlık dağılımları üretir.
 
-    Note: ``ledoit_wolf_covariance`` returns ``(cov, shrinkage_intensity)``.
-    ``HRPBase._compute_hrp_weights`` already unpacks the tuple automatically.
+    Not: ``ledoit_wolf_covariance`` ``(cov, shrinkage_intensity)`` döndürür.
+    ``HRPBase._compute_hrp_weights`` demeti otomatik olarak açar.
     """
 
     def __init__(self, linkage_method: str = "single") -> None:
-        """Initialize the HRP-LW model.
+        """HRP-LW modelini başlatır.
 
         Parameters
         ----------
         linkage_method:
-            Linkage method for hierarchical clustering.  Default ``"single"``.
+            Hiyerarşik kümeleme için bağlantı yöntemi. Varsayılan ``"single"``.
         """
         BaseModel.__init__(self, name="HRP_LW")
         HRPBase.__init__(
@@ -47,32 +47,32 @@ class HRPLW(BaseModel, HRPBase):
         )
 
     def get_weights(self, returns: pd.DataFrame) -> pd.Series:
-        """Compute HRP-LW portfolio weights.
+        """HRP-LW portföy ağırlıklarını hesaplar.
 
         Parameters
         ----------
         returns:
-            DataFrame of simple daily returns, shape ``(T, N)``.
+            Basit günlük getiriler DataFrame'i, boyut ``(T, N)``.
 
         Returns
         -------
         pd.Series
-            Portfolio weights indexed by ticker symbol.
+            Ticker sembolüne göre indekslenmiş portföy ağırlıkları.
         """
         n_assets = len(returns.columns)
         if n_assets == 0:
-            raise ValueError("Returns DataFrame has no columns (no assets).")
+            raise ValueError("Returns DataFrame'inin sütunu yok (varlık yok).")
         if len(returns) < 2:
             raise ValueError(
-                f"Need at least 2 return observations, got {len(returns)}."
+                f"En az 2 getiri gözlemi gerekli, mevcut: {len(returns)}."
             )
         if n_assets == 1:
             return pd.Series([1.0], index=returns.columns)
 
         weights = self._compute_hrp_weights(returns)
         logger.info(
-            "HRP_LW portfolio -- non-zero weights: %d / %d, "
-            "weight range: [%.6f, %.6f]",
+            "HRP_LW portföyü -- sıfırdan büyük ağırlık: %d / %d, "
+            "ağırlık aralığı: [%.6f, %.6f]",
             int((weights > 1e-6).sum()),
             n_assets,
             weights.min(),

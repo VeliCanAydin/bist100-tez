@@ -1,26 +1,26 @@
-"""HRP with Hidden Markov Model regime detection (HRP_REGIME).
+"""HMM rejim tespitli HRP (HRP_REGIME).
 
-Combines Hierarchical Risk Parity allocation with a Gaussian HMM that
-detects whether the market is in a *calm* or *crisis* regime based on
-aggregate market returns and rolling volatility.
+Hiyerarşik Risk Paritesi ağırlık dağıtımını, piyasanın *sakin* mi yoksa
+*kriz* rejimininde mi olduğunu toplam piyasa getirileri ve kayan volatilite
+üzerinden tespit eden Gaussian HMM ile birleştirir.
 
-Strategy
+Strateji
 --------
-1. Compute base HRP weights using sample covariance and correlation distance.
-2. Estimate the current market regime via a Gaussian HMM fitted on the
-   equal-weighted market return proxy (features: daily return + 21-day
-   rolling volatility).
-3. If the HMM identifies a *crisis* regime (the regime with higher mean
-   volatility), tilt weights defensively toward lower-volatility assets
-   using an inverse-volatility adjustment.
-4. If the HMM identifies a *calm* regime, use the base HRP weights as-is.
-5. If HMM fitting fails (convergence issues, insufficient data), fall back
-   gracefully to the base HRP weights.
+1. Örnek kovaryans ve korelasyon mesafesi kullanarak temel HRP ağırlıklarını hesapla.
+2. Eşit ağırlıklı piyasa getiri vekili üzerinde uydurulmuş Gaussian HMM ile
+   mevcut piyasa rejimini tahmin et (özellikler: günlük getiri + 21 günlük
+   kayan volatilite).
+3. HMM *kriz* rejimini (daha yüksek ortalama volatiliteye sahip olan rejimi)
+   tespit ederse ağırlıkları, ters-volatilite ayarlaması kullanarak
+   düşük volatiliteli varlıklara doğru savunmacı biçimde eğ.
+4. HMM *sakin* rejimi tespit ederse temel HRP ağırlıklarını olduğu gibi kullan.
+5. HMM uydurması başarısız olursa (yakınsama sorunları, yetersiz veri)
+   temel HRP ağırlıklarına zarif biçimde geri dön.
 
-HMMs are initialization-sensitive.  The fitting procedure runs 5 random
-initialisations and keeps the model with the highest log-likelihood.
+HMM'ler başlangıç koşullarına duyarlıdır. Uydurma prosedürü 5 rastgele
+başlangıçla çalışır ve en yüksek log-olasılığa sahip modeli seçer.
 
-Reference
+Kaynaklar
 ---------
 Hamilton, J. D. (1989).  A New Approach to the Economic Analysis of
     Nonstationary Time Series and the Business Cycle.
@@ -46,30 +46,29 @@ from src.models.hrp import HRPBase
 
 logger = logging.getLogger(__name__)
 
-# Number of random HMM initialisations to try.
+# Denenenecek rastgele HMM başlangıç sayısı.
 _N_HMM_INITS = 5
 
-# Minimum number of observations required to fit the HMM.
-# With a 21-day rolling volatility feature the first 20 observations are
-# NaN, so we need at least ~42 usable rows to train anything meaningful.
+# HMM'i uydurmak için gereken minimum gözlem sayısı.
+# 21 günlük kayan volatilite özelliğiyle ilk 20 gözlem NaN olduğundan,
+# anlamlı herhangi bir şey eğitmek için en az ~42 kullanılabilir satır gerekir.
 _MIN_OBS_FOR_HMM = 42
 
-# Small constant to avoid division by zero in volatility adjustments.
+# Volatilite ayarlamalarında sıfıra bölünmeyi önlemek için küçük sabit.
 _EPSILON = 1e-10
 
 
 class HRPRegime(BaseModel, HRPBase):
-    """HRP with Hidden Markov Model regime-aware weight adjustment.
+    """HMM rejim-bilinçli ağırlık ayarlamalı HRP.
 
-    In calm markets the model trusts the diversification properties of HRP
-    and uses the base weights directly.  In crisis markets (detected by the
-    HMM as the regime with higher average volatility) the model tilts
-    weights away from high-volatility assets using an inverse-volatility
-    power adjustment, producing a more defensive allocation.
+    Sakin piyasalarda model HRP'nin çeşitlendirme özelliklerine güvenir
+    ve temel ağırlıkları doğrudan kullanır. Kriz piyasalarında (HMM tarafından
+    daha yüksek ortalama volatiliteye sahip rejim olarak tespit edilen)
+    model, ters-volatilite üssü ayarlaması kullanarak yüksek volatiliteli
+    varlıklardan uzaklaşır ve daha savunmacı bir dağıtım üretir.
 
-    The HMM operates on the *aggregate* market signal (equal-weighted
-    cross-sectional average of asset returns), not on individual stocks.
-    This avoids over-fitting the regime label to any single name.
+    HMM, bireysel hisselerde değil *toplam* piyasa sinyali üzerinde çalışır.
+    Bu, rejim etiketinin tek bir hisseye aşırı uymasını önler.
     """
 
     def __init__(
@@ -77,15 +76,15 @@ class HRPRegime(BaseModel, HRPBase):
         n_regimes: int = 2,
         linkage_method: str = "single",
     ) -> None:
-        """Initialize the HRP-Regime model.
+        """HRP-Regime modelini başlatır.
 
         Parameters
         ----------
         n_regimes:
-            Number of hidden states in the Gaussian HMM.  Default ``2``
-            (calm and crisis).
+            Gaussian HMM'deki gizli durum sayısı. Varsayılan ``2``
+            (sakin ve kriz).
         linkage_method:
-            Linkage method for hierarchical clustering.  Default ``"single"``.
+            Hiyerarşik kümeleme için bağlantı yöntemi. Varsayılan ``"single"``.
         """
         BaseModel.__init__(self, name="HRP_REGIME")
         HRPBase.__init__(
@@ -95,48 +94,48 @@ class HRPRegime(BaseModel, HRPBase):
             linkage_method=linkage_method,
         )
         self.n_regimes = n_regimes
-        # Store per-date regime labels for later visualisation.
+        # Sonraki görselleştirme için tarih bazlı rejim etiketlerini sakla.
         self.regime_labels_: Optional[np.ndarray] = None
 
     # -----------------------------------------------------------------
-    # HMM fitting
+    # HMM uydurma
     # -----------------------------------------------------------------
 
     def _fit_hmm(
         self,
         market_returns: pd.Series,
     ) -> tuple[int, dict, GaussianHMM]:
-        """Fit a Gaussian HMM on the aggregate market signal.
+        """Toplam piyasa sinyali üzerine Gaussian HMM uydurur.
 
-        The feature matrix has two columns:
-        - The daily market return (equal-weighted average across assets).
-        - The 21-day rolling standard deviation of that return series.
+        Özellik matrisi iki sütundan oluşur:
+        - Günlük piyasa getirisi (tüm varlıkların eşit ağırlıklı ortalaması).
+        - Bu getiri serisinin 21 günlük kayan standart sapması.
 
-        Five random initialisations are tried and the model with the
-        highest log-likelihood on the training data is retained.
+        Beş rastgele başlangıç denenir ve eğitim verisi üzerinde en yüksek
+        log-olasılığa sahip model korunur.
 
         Parameters
         ----------
         market_returns:
-            Equal-weighted daily return of the market proxy.
+            Piyasa vekilinin eşit ağırlıklı günlük getirisi.
 
         Returns
         -------
         current_regime : int
-            Regime label (0 or 1) at the last observation.
+            Son gözlemdeki rejim etiketi (0 veya 1).
         regime_params : dict
             ``{"crisis_regime": int, "means": np.ndarray,
-              "vols": np.ndarray}`` describing which regime index
-            corresponds to the crisis state.
+              "vols": np.ndarray}`` — hangi rejim indeksinin kriz durumuna
+            karşılık geldiğini açıklar.
         model : GaussianHMM
-            The fitted HMM instance.
+            Uydurulmuş HMM örneği.
 
         Raises
         ------
         RuntimeError
-            If none of the random initialisations converge.
+            Rastgele başlangıçların hiçbiri yakınsamazsa.
         """
-        # --- Build feature matrix ---
+        # --- Özellik matrisi oluştur ---
         rolling_vol = market_returns.rolling(21, min_periods=21).std()
         features = pd.DataFrame({
             "return": market_returns,
@@ -145,13 +144,13 @@ class HRPRegime(BaseModel, HRPBase):
 
         if len(features) < _MIN_OBS_FOR_HMM:
             raise RuntimeError(
-                f"Only {len(features)} observations available after "
-                f"computing rolling volatility (need >= {_MIN_OBS_FOR_HMM})."
+                f"Kayan volatilite hesaplandıktan sonra yalnızca {len(features)} "
+                f"gözlem mevcut (gerekli >= {_MIN_OBS_FOR_HMM})."
             )
 
-        X = features.values  # shape (n_obs, 2)
+        X = features.values  # boyut (n_obs, 2)
 
-        # --- Try multiple random initialisations ---
+        # --- Birden fazla rastgele başlangıç dene ---
         best_model: Optional[GaussianHMM] = None
         best_score = -np.inf
 
@@ -172,30 +171,30 @@ class HRPRegime(BaseModel, HRPBase):
 
             except Exception as exc:
                 logger.debug(
-                    "HRP_REGIME: HMM init %d failed: %s", init_idx, exc
+                    "HRP_REGIME: HMM başlangıcı %d başarısız oldu: %s", init_idx, exc
                 )
                 continue
 
         if best_model is None:
             raise RuntimeError(
-                "HRP_REGIME: all HMM initialisations failed to converge."
+                "HRP_REGIME: tüm HMM başlangıçları yakınsamadı."
             )
 
         logger.debug(
-            "HRP_REGIME: best HMM log-likelihood = %.2f "
-            "(out of %d initialisations)",
+            "HRP_REGIME: en iyi HMM log-olasılığı = %.2f "
+            "(%d başlangıçtan)",
             best_score,
             _N_HMM_INITS,
         )
 
-        # --- Decode states ---
+        # --- Durumları çöz ---
         state_sequence = best_model.predict(X)
         self.regime_labels_ = state_sequence
         current_regime = int(state_sequence[-1])
 
-        # --- Identify crisis regime ---
-        # The crisis regime is the one with higher mean rolling volatility.
-        # The second feature column (index 1) is rolling_vol.
+        # --- Kriz rejimini belirle ---
+        # Kriz rejimi, ortalama kayan volatilitesi daha yüksek olan rejimdir.
+        # İkinci özellik sütunu (indeks 1) kayan volatilitedir.
         regime_mean_vols = np.array([
             best_model.means_[k, 1] for k in range(self.n_regimes)
         ])
@@ -210,7 +209,7 @@ class HRPRegime(BaseModel, HRPBase):
         return current_regime, regime_params, best_model
 
     # -----------------------------------------------------------------
-    # Regime-aware weight adjustment
+    # Rejim-bilinçli ağırlık ayarlaması
     # -----------------------------------------------------------------
 
     @staticmethod
@@ -220,62 +219,61 @@ class HRPRegime(BaseModel, HRPBase):
         regime: int,
         regime_params: dict,
     ) -> pd.Series:
-        """Adjust HRP weights based on the detected market regime.
+        """Tespit edilen piyasa rejimine göre HRP ağırlıklarını ayarlar.
 
-        In the **crisis** regime, weights are tilted toward lower-volatility
-        assets using a square-root inverse-volatility adjustment:
+        **Kriz** rejiminde ağırlıklar, karekök ters-volatilite ayarlamasıyla
+        düşük volatiliteli varlıklara doğru eğilir:
 
         .. math::
 
             \\text{adj}_i = \\left(\\frac{\\tilde{\\sigma}}{\\sigma_i}\\right)^{0.5}
 
-        where :math:`\\tilde{\\sigma}` is the median asset volatility and
-        :math:`\\sigma_i` is asset *i*'s standard deviation.  This dampens
-        allocation to the most volatile names without completely zeroing
-        them out.
+        burada :math:`\\tilde{\\sigma}` medyan varlık volatilitesi ve
+        :math:`\\sigma_i` varlık *i*'nin standart sapmasıdır. Bu, en volatil
+        varlıkların payını tamamen sıfırlamadan azaltır.
 
-        In the **calm** regime, the base HRP weights are returned unchanged.
+        **Sakin** rejimde temel HRP ağırlıkları değiştirilmeden döndürülür.
 
         Parameters
         ----------
         base_weights:
-            HRP weights indexed by ticker symbol.
+            Ticker sembolüne göre indekslenmiş HRP ağırlıkları.
         returns:
-            DataFrame of daily simple returns covering the lookback window.
+            Geriye bakış penceresini kapsayan günlük basit getiriler DataFrame'i.
         regime:
-            Current regime label (integer).
+            Mevcut rejim etiketi (tamsayı).
         regime_params:
-            Dictionary with key ``"crisis_regime"`` identifying which
-            label corresponds to crisis.
+            Hangi etiketin kriz durumuna karşılık geldiğini gösteren
+            ``"crisis_regime"`` anahtarlı sözlük.
 
         Returns
         -------
         pd.Series
-            Adjusted portfolio weights, non-negative and summing to 1.0.
+            Ayarlanmış portföy ağırlıkları, negatif olmayan ve toplamı 1.0'a eşit.
         """
         crisis_regime = regime_params["crisis_regime"]
 
         if regime != crisis_regime:
-            # Calm regime -- use base weights as-is
+            # Sakin rejim -- temel ağırlıkları olduğu gibi kullan
             return base_weights
 
-        # Crisis regime -- apply inverse-volatility tilt
+        # Kriz rejimi -- ters-volatilite eğimi uygula
         asset_vols = returns.std()
         median_vol = asset_vols.median()
 
-        # Guard against near-zero individual volatilities
+        # Yakın sıfır bireysel volatilitelere karşı güvenlik
         safe_vols = asset_vols.clip(lower=_EPSILON)
 
-        # Square-root dampened adjustment
+        # Karekök yumuşatmalı ayarlama
         adjustment = (median_vol / safe_vols) ** 0.5
         w_adjusted = base_weights * adjustment
 
-        # Renormalise to sum to 1
+        # Toplamı 1'e yeniden normalleştir
         w_sum = w_adjusted.sum()
         if w_sum < _EPSILON:
             logger.warning(
-                "HRP_REGIME: adjusted weights summed to ~0; "
-                "falling back to base HRP weights."
+                "HRP_REGIME: ayarlanmış ağırlıklar ~0'a toplandı; "
+                "temel HRP ağırlıklarına geri dönülüyor."
             )
             return base_weights
 
@@ -283,110 +281,110 @@ class HRPRegime(BaseModel, HRPBase):
         return w_adjusted
 
     # -----------------------------------------------------------------
-    # Public interface
+    # Genel arayüz
     # -----------------------------------------------------------------
 
     def get_weights(self, returns: pd.DataFrame) -> pd.Series:
-        """Compute regime-aware HRP portfolio weights.
+        """Rejim-bilinçli HRP portföy ağırlıklarını hesaplar.
 
-        Procedure
-        ---------
-        1. Compute base HRP weights from the lookback window.
-        2. Build the market return proxy (equal-weighted cross-sectional
-           mean of all asset returns).
-        3. Fit the Gaussian HMM to detect the current market regime.
-        4. If crisis regime is detected, adjust weights defensively by
-           tilting toward lower-volatility assets.
-        5. If calm regime is detected, use base HRP weights unchanged.
-        6. If HMM fitting fails, fall back to base HRP weights and log
-           a warning.
+        Prosedür
+        --------
+        1. Geriye bakış penceresinden temel HRP ağırlıklarını hesapla.
+        2. Piyasa getiri vekilini oluştur (tüm varlıkların eşit ağırlıklı
+           kesitsel ortalaması).
+        3. Mevcut piyasa rejimini tespit etmek için Gaussian HMM uydur.
+        4. Kriz rejimi tespit edilirse ağırlıkları düşük volatiliteli varlıklara
+           doğru savunmacı biçimde ayarla.
+        5. Sakin rejim tespit edilirse temel HRP ağırlıklarını değiştirmeden kullan.
+        6. HMM uydurması başarısız olursa temel HRP ağırlıklarına geri dön
+           ve uyarı logla.
 
         Parameters
         ----------
         returns:
-            DataFrame of simple daily returns, shape ``(T, N)`` where
-            ``T >= 2`` and ``N >= 1``.  Columns are ticker symbols.
+            Basit günlük getiriler DataFrame'i, boyut ``(T, N)``; T >= 2 ve N >= 1.
+            Sütunlar ticker sembollerdir.
 
         Returns
         -------
         pd.Series
-            Portfolio weights indexed by ticker symbol.  All non-negative
-            and summing to 1.0.
+            Ticker sembolüne göre indekslenmiş portföy ağırlıkları. Tamamı
+            negatif olmayan ve toplamı 1.0'a eşit değerlerden oluşur.
 
         Raises
         ------
         ValueError
-            If the returns DataFrame has no columns or fewer than 2 rows.
+            Returns DataFrame'inin sütunu yoksa veya 2'den az satırı varsa.
         """
         n_assets = len(returns.columns)
         if n_assets == 0:
-            raise ValueError("Returns DataFrame has no columns (no assets).")
+            raise ValueError("Returns DataFrame'inin sütunu yok (varlık yok).")
         if len(returns) < 2:
             raise ValueError(
-                f"Need at least 2 return observations, got {len(returns)}."
+                f"En az 2 getiri gözlemi gerekli, mevcut: {len(returns)}."
             )
         if n_assets == 1:
             return pd.Series([1.0], index=returns.columns)
 
-        # Step 1: Base HRP weights
+        # Adım 1: Temel HRP ağırlıkları
         w_hrp = self._compute_hrp_weights(returns)
 
-        # Step 2: Market return proxy (equal-weighted average)
+        # Adım 2: Piyasa getiri vekili (eşit ağırlıklı ortalama)
         market_returns = returns.mean(axis=1)
 
-        # Step 3: Fit HMM and detect regime
+        # Adım 3: HMM uydur ve rejimi tespit et
         try:
             current_regime, regime_params, hmm_model = self._fit_hmm(
                 market_returns
             )
         except Exception as exc:
             logger.warning(
-                "HRP_REGIME: HMM fitting failed (%s); "
-                "using base HRP weights.",
+                "HRP_REGIME: HMM uydurması başarısız oldu (%s); "
+                "temel HRP ağırlıkları kullanılıyor.",
                 exc,
             )
             return w_hrp
 
-        # Log regime information
+        # Rejim bilgisini logla
         crisis_regime = regime_params["crisis_regime"]
-        regime_label = "CRISIS" if current_regime == crisis_regime else "CALM"
+        regime_label = "KRİZ" if current_regime == crisis_regime else "SAKİN"
         logger.info(
-            "HRP_REGIME: detected %s regime (state=%d, crisis_state=%d)",
+            "HRP_REGIME: %s rejimi tespit edildi (durum=%d, kriz_durumu=%d)",
             regime_label,
             current_regime,
             crisis_regime,
         )
 
-        # Log regime volatility characteristics
+        # Rejim volatilite özelliklerini logla
         for k in range(self.n_regimes):
-            label = "crisis" if k == crisis_regime else "calm"
+            label = "kriz" if k == crisis_regime else "sakin"
             logger.info(
-                "HRP_REGIME: regime %d (%s) -- mean_return=%.6f, "
-                "mean_rolling_vol=%.6f",
+                "HRP_REGIME: rejim %d (%s) -- ortalama_getiri=%.6f, "
+                "ortalama_kayan_vol=%.6f",
                 k,
                 label,
                 regime_params["means"][k, 0],
                 regime_params["means"][k, 1],
             )
 
-        # Log transition probabilities
+        # Geçiş olasılıklarını logla
         try:
             transmat = hmm_model.transmat_
             logger.info(
-                "HRP_REGIME: transition matrix:\n%s",
+                "HRP_REGIME: geçiş matrisi:\n%s",
                 np.array2string(transmat, precision=4, suppress_small=True),
             )
         except AttributeError:
             pass
 
-        # Step 4/5: Adjust weights based on regime
+        # Adım 4/5: Rejime göre ağırlıkları ayarla
         w_final = self._adjust_for_regime(
             w_hrp, returns, current_regime, regime_params
         )
 
         logger.info(
-            "HRP_REGIME portfolio -- regime=%s, non-zero weights: %d / %d, "
-            "weight range: [%.6f, %.6f]",
+            "HRP_REGIME portföyü -- rejim=%s, sıfırdan büyük ağırlık: %d / %d, "
+            "ağırlık aralığı: [%.6f, %.6f]",
             regime_label,
             int((w_final > 1e-6).sum()),
             n_assets,

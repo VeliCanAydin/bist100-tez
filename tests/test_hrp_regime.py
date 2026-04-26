@@ -1,13 +1,13 @@
-"""Validation tests for the HRP_REGIME model (HMM regime detection + HRP).
+"""HRP_REGIME modeli (HMM rejim tespiti + HRP) için doğrulama testleri.
 
 Tests
 -----
-1. Basic weight constraints (sum to 1, non-negative) on random data.
-2. Regime detection on synthetic data with two distinct volatility periods:
-   first 126 days low-vol, next 126 days high-vol.  The HMM should detect
-   2 regimes and label them differently.
-3. Crisis adjustment produces different weights from base HRP.
-4. Graceful fallback when returns are too short for HMM fitting.
+1. Rastgele veriler üzerinde temel ağırlık kısıtları (1'e topla, negatif olmayan).
+2. İki farklı volatilite dönemi olan sentetik veride rejim tespiti:
+   ilk 126 gün düşük-vol, sonraki 126 gün yüksek-vol. HMM 2 rejim tespit etmeli
+   ve bunları farklı etiketlemeli.
+3. Kriz ayarlaması temel HRP'den farklı ağırlıklar üretiyor.
+4. HMM uydurması için veri çok kısa olduğunda zarif geri dönüş.
 """
 
 import logging
@@ -24,13 +24,13 @@ def _make_synthetic_returns(
     n_assets: int = 15,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate synthetic daily returns with realistic correlation structure."""
+    """Gerçekçi korelasyon yapısıyla sentetik günlük getiriler üretir."""
     rng = np.random.default_rng(seed)
 
-    # Random positive-definite covariance via Wishart-like construction
+    # Wishart benzeri yapıyla rastgele pozitif-tanımlı kovaryans
     A = rng.standard_normal((n_assets, n_assets))
     cov_daily = (A @ A.T) / n_days
-    # Scale to realistic daily vol range (1-3% daily)
+    # Gerçekçi günlük volatilite aralığına ölçekle (%1-3 günlük)
     vols = rng.uniform(0.01, 0.03, n_assets)
     D = np.diag(vols / np.sqrt(np.diag(cov_daily)))
     cov_daily = D @ cov_daily @ D
@@ -47,15 +47,15 @@ def _make_regime_switching_returns(
     n_assets: int = 15,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Generate returns with two distinct volatility regimes.
+    """İki farklı volatilite rejimi olan getiriler üretir.
 
-    First half: low-vol (daily std ~ 0.5%).
-    Second half: high-vol (daily std ~ 3%).
+    İlk yarı: düşük-vol (günlük std ~ %0.5).
+    İkinci yarı: yüksek-vol (günlük std ~ %3).
     """
     rng = np.random.default_rng(seed)
     tickers = [f"ASSET_{i:02d}" for i in range(n_assets)]
 
-    # Regime 1: calm (low volatility)
+    # Rejim 1: sakin (düşük volatilite)
     low_vol = 0.005
     returns_calm = rng.normal(
         loc=0.0003,
@@ -63,7 +63,7 @@ def _make_regime_switching_returns(
         size=(n_days_per_regime, n_assets),
     )
 
-    # Regime 2: crisis (high volatility)
+    # Rejim 2: kriz (yüksek volatilite)
     high_vol = 0.03
     returns_crisis = rng.normal(
         loc=-0.001,
@@ -76,30 +76,30 @@ def _make_regime_switching_returns(
 
 
 def _validate_weights(weights: pd.Series, model_name: str) -> None:
-    """Assert that weights satisfy long-only constraints."""
+    """Ağırlıkların yalnızca uzun pozisyon kısıtlarını karşıladığını doğrular."""
     assert abs(weights.sum() - 1.0) < 1e-8, (
-        f"{model_name}: weights sum to {weights.sum()}, expected 1.0"
+        f"{model_name}: ağırlıklar {weights.sum()}'e topladı, beklenen 1.0"
     )
-    print(f"  [PASS] {model_name} weights sum to {weights.sum():.10f}")
+    print(f"  [PASS] {model_name} ağırlıkları {weights.sum():.10f}'e topladı")
 
     assert (weights >= -1e-10).all(), (
-        f"{model_name}: negative weights found: {weights[weights < 0]}"
+        f"{model_name}: negatif ağırlıklar bulundu: {weights[weights < 0]}"
     )
     print(
-        f"  [PASS] {model_name} all weights non-negative "
+        f"  [PASS] {model_name} tüm ağırlıklar negatif değil "
         f"(min={weights.min():.2e})"
     )
 
     print(
-        f"         Non-zero: {(weights > 1e-6).sum()} / {len(weights)}, "
-        f"max={weights.max():.4f}"
+        f"         Sıfırdan büyük: {(weights > 1e-6).sum()} / {len(weights)}, "
+        f"maks={weights.max():.4f}"
     )
 
 
 def test_basic_weight_constraints():
-    """HRP_REGIME produces valid portfolio weights on random data."""
+    """HRP_REGIME rastgele veriler üzerinde geçerli portföy ağırlıkları üretiyor."""
     print("=" * 60)
-    print("TEST: HRP_REGIME basic weight constraints")
+    print("TEST: HRP_REGIME temel ağırlık kısıtları")
     print("=" * 60)
 
     returns = _make_synthetic_returns()
@@ -107,71 +107,71 @@ def test_basic_weight_constraints():
     weights = model.get_weights(returns)
     _validate_weights(weights, "HRP_REGIME")
 
-    # Verify regime labels were stored
+    # Rejim etiketlerinin saklandığını doğrula
     assert model.regime_labels_ is not None, (
-        "HRP_REGIME: regime_labels_ should be populated after get_weights"
+        "HRP_REGIME: get_weights sonrası regime_labels_ dolu olmalı"
     )
     print(
-        f"  [PASS] regime_labels_ stored "
-        f"({len(model.regime_labels_)} observations)"
+        f"  [PASS] regime_labels_ saklandı "
+        f"({len(model.regime_labels_)} gözlem)"
     )
     print()
 
 
 def test_hmm_detects_two_regimes():
-    """HMM correctly detects two distinct volatility regimes.
+    """HMM iki farklı volatilite rejimini doğru tespit ediyor.
 
-    Uses synthetic data with a clear structural break at the midpoint:
-    low-vol for 126 days, then high-vol for 126 days.
+    Orta noktada net yapısal kırılma olan sentetik veri kullanır:
+    126 gün düşük-vol, ardından 126 gün yüksek-vol.
     """
     print("=" * 60)
-    print("TEST: HMM detects two distinct volatility regimes")
+    print("TEST: HMM iki farklı volatilite rejimini tespit ediyor")
     print("=" * 60)
 
     returns = _make_regime_switching_returns(n_days_per_regime=126)
     model = HRPRegime(n_regimes=2)
 
-    # Compute market return proxy
+    # Piyasa getiri vekilini hesapla
     market_returns = returns.mean(axis=1)
 
-    # Fit HMM
+    # HMM uydur
     current_regime, regime_params, hmm_model = model._fit_hmm(market_returns)
 
-    # The HMM should produce exactly 2 regime labels
+    # HMM tam olarak 2 rejim etiketi üretmeli
     unique_regimes = np.unique(model.regime_labels_)
     assert len(unique_regimes) == 2, (
-        f"Expected 2 unique regimes, got {len(unique_regimes)}: "
+        f"2 benzersiz rejim beklendi, {len(unique_regimes)} bulundu: "
         f"{unique_regimes}"
     )
-    print(f"  [PASS] HMM detected {len(unique_regimes)} regimes")
+    print(f"  [PASS] HMM {len(unique_regimes)} rejim tespit etti")
 
-    # The crisis regime should have higher mean rolling vol
+    # Kriz rejiminin ortalama kayan volatilitesi daha yüksek olmalı
     crisis_regime = regime_params["crisis_regime"]
     calm_regime = 1 - crisis_regime
     assert regime_params["vols"][crisis_regime] > regime_params["vols"][calm_regime], (
-        "Crisis regime should have higher mean volatility than calm regime"
+        "Kriz rejiminin ortalama volatilitesi sakin rejimden yüksek olmalı"
     )
     print(
-        f"  [PASS] Crisis regime (state={crisis_regime}) has higher "
-        f"mean vol ({regime_params['vols'][crisis_regime]:.6f}) than "
-        f"calm regime ({regime_params['vols'][calm_regime]:.6f})"
+        f"  [PASS] Kriz rejimi (durum={crisis_regime}) daha yüksek "
+        f"ortalama vol'a sahip ({regime_params['vols'][crisis_regime]:.6f}), "
+        f"sakin rejimden ({regime_params['vols'][calm_regime]:.6f})"
     )
 
-    # Check that the last observation (high-vol period) is classified
-    # as crisis.  With a very clear vol break, this should hold.
+    # Son gözlemin (yüksek-vol dönemi) kriz olarak sınıflandırıldığını kontrol et.
+    # Çok belirgin vol kırılmasıyla bu sağlanmalı.
     assert current_regime == crisis_regime, (
-        f"Expected last observation to be crisis regime "
-        f"(state={crisis_regime}), got state={current_regime}"
+        f"Son gözlemin kriz rejimi olması beklendi "
+        f"(durum={crisis_regime}), {current_regime} bulundu"
     )
     print(
-        f"  [PASS] Last observation classified as CRISIS "
-        f"(state={current_regime})"
+        f"  [PASS] Son gözlem KRİZ olarak sınıflandırıldı "
+        f"(durum={current_regime})"
     )
 
-    # Verify regime labels show a transition roughly at the midpoint
+    # Rejim etiketlerinin yaklaşık orta noktada geçiş gösterdiğini doğrula
     n_total = len(model.regime_labels_)
     midpoint = n_total // 2
-    # The majority of the first half should be one regime, second half another
+    # İlk yarının büyük çoğunluğu bir rejim, ikinci yarı diğeri olmalı
     first_half_dominant = np.bincount(
         model.regime_labels_[:midpoint]
     ).argmax()
@@ -179,22 +179,22 @@ def test_hmm_detects_two_regimes():
         model.regime_labels_[midpoint:]
     ).argmax()
     assert first_half_dominant != second_half_dominant, (
-        "First half and second half should be dominated by different regimes"
+        "İlk yarı ve ikinci yarı farklı rejimler tarafından domine edilmeli"
     )
     print(
-        f"  [PASS] Regime transition detected around midpoint "
-        f"(first_half={first_half_dominant}, second_half={second_half_dominant})"
+        f"  [PASS] Orta noktada rejim geçişi tespit edildi "
+        f"(ilk_yarı={first_half_dominant}, ikinci_yarı={second_half_dominant})"
     )
     print()
 
 
 def test_crisis_adjustment_differs_from_base():
-    """In crisis regime, adjusted weights should differ from base HRP."""
+    """Kriz rejiminde ayarlanmış ağırlıklar temel HRP'den farklı olmalı."""
     print("=" * 60)
-    print("TEST: Crisis regime produces different weights from base HRP")
+    print("TEST: Kriz rejimi temel HRP'den farklı ağırlıklar üretiyor")
     print("=" * 60)
 
-    # Use regime-switching data so the last observation is in crisis
+    # Son gözlemin krizde olması için rejim geçişli veri kullan
     returns = _make_regime_switching_returns(n_days_per_regime=126)
     model = HRPRegime(n_regimes=2)
     w_regime = model.get_weights(returns)
@@ -206,33 +206,33 @@ def test_crisis_adjustment_differs_from_base():
 
     max_diff = (w_regime - w_base).abs().max()
     assert max_diff > 1e-6, (
-        f"Regime weights should differ from base HRP "
-        f"(max diff={max_diff:.2e})"
+        f"Rejim ağırlıkları temel HRP'den farklı olmalı "
+        f"(maks fark={max_diff:.2e})"
     )
-    print(f"  [PASS] Regime vs base HRP: max weight diff = {max_diff:.6f}")
+    print(f"  [PASS] Rejim vs temel HRP: maks ağırlık farkı = {max_diff:.6f}")
 
-    # Print comparison
+    # Karşılaştırmayı yazdır
     print()
-    print("  Weight comparison (top 5 by HRP weight):")
+    print("  Ağırlık karşılaştırması (HRP ağırlığına göre ilk 5):")
     df = pd.DataFrame({"HRP_BASE": w_base, "HRP_REGIME": w_regime})
-    df["diff"] = (df["HRP_REGIME"] - df["HRP_BASE"]).abs()
+    df["fark"] = (df["HRP_REGIME"] - df["HRP_BASE"]).abs()
     top5 = df["HRP_BASE"].nlargest(5).index
     print(df.loc[top5].to_string(float_format="%.4f"))
     print()
 
 
 def test_calm_regime_matches_base():
-    """In calm regime, weights should match base HRP (no adjustment)."""
+    """Sakin rejimde ağırlıklar temel HRP ile eşleşmeli (ayarlama yok)."""
     print("=" * 60)
-    print("TEST: Calm regime uses base HRP weights unchanged")
+    print("TEST: Sakin rejim temel HRP ağırlıklarını değiştirmeden kullanıyor")
     print("=" * 60)
 
-    # Construct data where the last observation is calm:
-    # reverse the regime order -- crisis first, calm last
+    # Son gözlemin sakin olduğu veri oluştur:
+    # rejim sırasını ters çevir -- önce kriz, sonra sakin
     returns_crisis = _make_regime_switching_returns(
         n_days_per_regime=126
     )
-    # Flip so calm period is last
+    # Sakin dönem sonda olsun diye ters çevir
     returns_flipped = returns_crisis.iloc[::-1].reset_index(drop=True)
 
     model = HRPRegime(n_regimes=2)
@@ -243,41 +243,41 @@ def test_calm_regime_matches_base():
 
     _validate_weights(w_regime, "HRP_REGIME_CALM")
 
-    # In calm regime the model should return base weights (no adjustment)
+    # Sakin rejimde model temel ağırlıkları döndürmeli (ayarlama yok)
     max_diff = (w_regime - w_base).abs().max()
     assert max_diff < 1e-10, (
-        f"In calm regime, weights should match base HRP exactly "
-        f"(max diff={max_diff:.2e})"
+        f"Sakin rejimde ağırlıklar tam olarak temel HRP ile eşleşmeli "
+        f"(maks fark={max_diff:.2e})"
     )
     print(
-        f"  [PASS] Calm regime weights match base HRP "
-        f"(max diff={max_diff:.2e})"
+        f"  [PASS] Sakin rejim ağırlıkları temel HRP ile eşleşiyor "
+        f"(maks fark={max_diff:.2e})"
     )
     print()
 
 
 def test_fallback_on_short_data():
-    """Model gracefully falls back to base HRP on very short data."""
+    """Model çok kısa verilerle temel HRP'ye zarif biçimde geri dönüyor."""
     print("=" * 60)
-    print("TEST: Graceful fallback on insufficient data for HMM")
+    print("TEST: Yetersiz veriyle HMM için zarif geri dönüş")
     print("=" * 60)
 
-    # 30 observations -- enough for HRP but too few for HMM
-    # (need 21 for rolling vol + 42 minimum)
+    # 30 gözlem -- HRP için yeterli ama HMM için çok az
+    # (kayan vol için 21 + minimum 42 gerekli)
     returns = _make_synthetic_returns(n_days=30)
     model = HRPRegime(n_regimes=2)
     weights = model.get_weights(returns)
 
     _validate_weights(weights, "HRP_REGIME_FALLBACK")
 
-    # Should have fallen back, so regime_labels_ is None
+    # Geri dönülmüş olmalı, dolayısıyla regime_labels_ None
     assert model.regime_labels_ is None, (
-        "With insufficient data, regime_labels_ should remain None "
-        "(HMM should not have been fitted)"
+        "Yetersiz veriyle regime_labels_ None kalmalı "
+        "(HMM uydurulamadı)"
     )
     print(
-        f"  [PASS] Fell back to base HRP "
-        f"(regime_labels_ is None as expected)"
+        f"  [PASS] Temel HRP'ye geri dönüldü "
+        f"(regime_labels_ beklendiği gibi None)"
     )
     print()
 
@@ -292,5 +292,5 @@ if __name__ == "__main__":
     test_fallback_on_short_data()
 
     print("=" * 60)
-    print("ALL HRP_REGIME TESTS PASSED")
+    print("TÜM HRP_REGIME TESTLERİ BAŞARILI")
     print("=" * 60)

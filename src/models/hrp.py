@@ -1,23 +1,21 @@
-"""Hierarchical Risk Parity (HRP) implementation from scratch.
+"""Sıfırdan Hiyerarşik Risk Paritesi (HRP) uygulaması.
 
-Implements the three-step HRP algorithm from Lopez de Prado (2016):
+Lopez de Prado (2016)'dan üç adımlı HRP algoritmasını uygular:
 
-1. **Tree Clustering** -- build a hierarchical tree from an asset distance
-   matrix using Ward's linkage (or any other linkage method).
-2. **Quasi-Diagonalization** -- reorder the covariance matrix so that
-   correlated assets are adjacent, by traversing the dendrogram leaves.
-3. **Recursive Bisection** -- allocate weights top-down by splitting
-   the ordered asset list in half and distributing weight inversely
-   proportional to each sub-cluster's variance.
+1. **Ağaç Kümeleme** -- Bir varlık uzaklık matrisinden Ward bağlantısı
+   (veya başka bir bağlantı yöntemi) kullanarak hiyerarşik bir ağaç inşa eder.
+2. **Yarı-Köşegenleştirme** -- Korelasyonlu varlıkların komşu olmasını sağlamak
+   için dendrogram yapraklarını gezerek kovaryans matrisini yeniden sıralar.
+3. **Özyinelemeli İkiye Bölme** -- Her alt kümenin varyansıyla ters orantılı
+   şekilde ağırlık dağıtarak sıralı varlık listesini yukarıdan aşağıya böler.
 
-The design separates the *algorithm* (``HRPBase`` mixin) from the
-*model interface* (``HRP`` class that inherits ``BaseModel``).  Enhanced
-variants (HRP_MI, HRP_LW, HRP_RMT) can override just the distance or
-covariance function while reusing all clustering, seriation, and
-bisection logic.
+Tasarım, *algoritmayı* (``HRPBase`` karışımı) *model arayüzünden*
+(``BaseModel``'den türeyen ``HRP`` sınıfı) ayırır. Gelişmiş varyantlar
+(HRP_MI, HRP_LW, HRP_RMT) tüm kümeleme, serileme ve ikiye bölme mantığını
+yeniden kullanarak yalnızca mesafe veya kovaryans fonksiyonunu ezer.
 
-Reference
----------
+Kaynak
+------
 Lopez de Prado, M. (2016).
     Building Diversified Portfolios that Outperform Out-of-Sample.
     *Journal of Portfolio Management*, 42(4), 59-69.
@@ -37,38 +35,37 @@ from src.models.base import BaseModel
 
 logger = logging.getLogger(__name__)
 
-# Tiny constant to guard against division by zero when computing
-# inverse-variance weights for assets with near-zero variance.
+# Yakın sıfır varyanslı varlıklar için ters-varyans ağırlıkları hesaplanırken
+# sıfıra bölünmeyi önlemek için küçük sabit.
 _EPSILON = 1e-10
 
 
 # =============================================================================
-# HRPBase -- algorithm mixin (no BaseModel dependency)
+# HRPBase -- algoritma karışımı (BaseModel bağımlılığı yok)
 # =============================================================================
 
 
 class HRPBase:
-    """Core HRP algorithm: clustering, quasi-diagonalization, recursive bisection.
+    """Temel HRP algoritması: kümeleme, yarı-köşegenleştirme, özyinelemeli ikiye bölme.
 
-    This class is a *mixin* that provides the three algorithmic steps as
-    standalone methods.  It does **not** inherit from ``BaseModel`` so that
-    concrete model classes can combine it with the abstract base via
-    multiple inheritance without MRO conflicts.
+    Bu sınıf, üç algoritmik adımı bağımsız metodlar olarak sağlayan bir
+    *karışımdır*. MRO çakışmaları olmadan somut model sınıflarının çoklu
+    kalıtım yoluyla soyut tabanla birleştirilebilmesi için ``BaseModel``'den
+    **miras almaz**.
 
-    Constructor Parameters
-    ----------------------
+    Yapıcı Parametreler
+    -------------------
     distance_func : callable, optional
-        ``f(returns: pd.DataFrame) -> np.ndarray`` returning a *condensed*
-        distance matrix (scipy format).  Defaults to
+        ``f(returns: pd.DataFrame) -> np.ndarray`` — scipy formatında
+        *yoğun* bir uzaklık matrisi döndürür. Varsayılan:
         :func:`src.distance.correlation_distance`.
     cov_func : callable, optional
-        ``f(returns: pd.DataFrame) -> np.ndarray`` returning an annualised
-        covariance matrix.  Defaults to
-        :func:`src.covariance.sample_covariance`.
+        ``f(returns: pd.DataFrame) -> np.ndarray`` — yıllık kovaryans
+        matrisi döndürür. Varsayılan: :func:`src.covariance.sample_covariance`.
     linkage_method : str, optional
-        Linkage criterion passed to :func:`scipy.cluster.hierarchy.linkage`.
-        Default ``"single"``.  Ward's method requires Euclidean distances;
-        ``"single"`` is safer for arbitrary metrics.
+        :func:`scipy.cluster.hierarchy.linkage`'a iletilen bağlantı kriteri.
+        Varsayılan ``"single"``. Ward yöntemi Öklid mesafesi gerektirir;
+        ``"single"`` keyfi metrikler için daha güvenlidir.
     """
 
     def __init__(
@@ -77,25 +74,25 @@ class HRPBase:
         cov_func: Optional[Callable[[pd.DataFrame], np.ndarray]] = None,
         linkage_method: str = "single",
     ) -> None:
-        """Initialize HRPBase with pluggable distance and covariance functions.
+        """HRPBase'i takılabilir mesafe ve kovaryans fonksiyonlarıyla başlatır.
 
         Parameters
         ----------
         distance_func:
-            Function that takes a returns DataFrame and returns a condensed
-            distance matrix.  If None, uses correlation_distance.
+            Bir returns DataFrame alıp yoğun uzaklık matrisi döndüren fonksiyon.
+            None ise correlation_distance kullanılır.
         cov_func:
-            Function that takes a returns DataFrame and returns an annualised
-            covariance matrix (np.ndarray).  If None, uses sample_covariance.
+            Bir returns DataFrame alıp yıllık kovaryans matrisi (np.ndarray)
+            döndüren fonksiyon. None ise sample_covariance kullanılır.
         linkage_method:
-            Linkage method for scipy hierarchical clustering.
+            scipy hiyerarşik kümeleme için bağlantı yöntemi.
         """
         self.distance_func = distance_func or correlation_distance
         self.cov_func = cov_func or sample_covariance
         self.linkage_method = linkage_method
 
     # -----------------------------------------------------------------
-    # Step 1: Tree Clustering
+    # Adım 1: Ağaç Kümeleme
     # -----------------------------------------------------------------
 
     def _tree_clustering(
@@ -103,23 +100,23 @@ class HRPBase:
         dist_condensed: np.ndarray,
         method: Optional[str] = None,
     ) -> np.ndarray:
-        """Build a hierarchical clustering tree from a condensed distance matrix.
+        """Yoğun uzaklık matrisinden hiyerarşik kümeleme ağacı oluşturur.
 
         Parameters
         ----------
         dist_condensed:
-            Condensed distance matrix of length ``N*(N-1)/2``, as produced
-            by :func:`scipy.spatial.distance.squareform` or the project's
-            distance functions in ``src.distance``.
+            :func:`scipy.spatial.distance.squareform` veya projenin
+            ``src.distance`` modülündeki uzaklık fonksiyonlarının ürettiği,
+            ``N*(N-1)/2`` uzunluğunda yoğun uzaklık matrisi.
         method:
-            Linkage method (``'single'``, ``'complete'``, ``'average'``,
-            ``'ward'``, etc.).  If None, falls back to ``self.linkage_method``.
+            Bağlantı yöntemi (``'single'``, ``'complete'``, ``'average'``,
+            ``'ward'``, vb.). None ise ``self.linkage_method`` kullanılır.
 
         Returns
         -------
         np.ndarray
-            Linkage matrix *Z* of shape ``(N-1, 4)`` as documented in
-            :func:`scipy.cluster.hierarchy.linkage`.
+            :func:`scipy.cluster.hierarchy.linkage`'da belgelendiği gibi
+            ``(N-1, 4)`` boyutunda bağlantı matrisi *Z*.
         """
         if method is None:
             method = self.linkage_method
@@ -127,53 +124,53 @@ class HRPBase:
         return Z
 
     # -----------------------------------------------------------------
-    # Step 2: Quasi-Diagonalization (seriation)
+    # Adım 2: Yarı-Köşegenleştirme (serileme)
     # -----------------------------------------------------------------
 
     @staticmethod
     def _quasi_diagonalize(link: np.ndarray) -> list[int]:
-        """Reorder assets so that correlated assets are adjacent.
+        """Korelasyonlu varlıkların komşu olması için varlıkları yeniden sıralar.
 
-        Traverses the dendrogram encoded in the linkage matrix and
-        produces a *seriation* -- a permutation of the original asset
-        indices such that the reordered covariance matrix is as close
-        to block-diagonal as the hierarchical structure allows.
+        Bağlantı matrisinde kodlanmış dendrogramı gezer ve bir *serileme*
+        üretir — yeniden sıralanmış kovaryans matrisinin hiyerarşik yapının
+        izin verdiği kadar blok-köşegen olmasını sağlayan orijinal varlık
+        indekslerinin bir permütasyonu.
 
-        The algorithm starts from the root of the tree (the last merge
-        in the linkage matrix) and recursively expands non-leaf nodes
-        until only original asset indices remain.
+        Algoritma, ağacın kökünden (bağlantı matrisinin son birleşimi)
+        başlar ve yalnızca orijinal varlık indeksleri kalana dek yaprak
+        olmayan düğümleri özyinelemeli olarak açar.
 
         Parameters
         ----------
         link:
-            Linkage matrix *Z* of shape ``(N-1, 4)``.
+            ``(N-1, 4)`` boyutunda bağlantı matrisi *Z*.
 
         Returns
         -------
         list[int]
-            Permutation of asset indices ``[0, N)`` representing the
-            quasi-diagonal ordering.
+            Yarı-köşegen sıralamayı temsil eden ``[0, N)`` varlık
+            indekslerinin permütasyonu.
         """
-        # Number of original items
+        # Orijinal öğe sayısı
         num_items = int(link[-1, 3])
 
-        # Start from the root cluster (last row of linkage matrix).
-        # sort_ix holds cluster IDs that we iteratively expand into leaves.
+        # Kök kümeden başla (bağlantı matrisinin son satırı).
+        # sort_ix, yinelemeli olarak yapraklara açtığımız küme ID'lerini tutar.
         sort_ix = pd.Series([link[-1, 0], link[-1, 1]])
 
         while sort_ix.max() >= num_items:
-            # Re-index so we can insert split children in-place
+            # Yerinde çocuk düğümleri ekleyebilmek için yeniden indeksle
             sort_ix.index = range(0, sort_ix.shape[0] * 2, 2)
 
-            # Find entries that are non-leaf clusters (id >= num_items)
+            # Yaprak olmayan kümeleri bul (id >= num_items)
             df0 = sort_ix[sort_ix >= num_items]
             i = df0.index
             j = df0.values.astype(int) - num_items
 
-            # Replace each non-leaf with its left child
+            # Her yaprak olmayanı sol çocuğuyla değiştir
             sort_ix[i] = link[j, 0]
 
-            # Insert right children at adjacent positions
+            # Sağ çocukları komşu konumlara ekle
             df0 = pd.Series(link[j, 1], index=i + 1)
             sort_ix = pd.concat([sort_ix, df0])
             sort_ix = sort_ix.sort_index()
@@ -182,7 +179,7 @@ class HRPBase:
         return sort_ix.astype(int).tolist()
 
     # -----------------------------------------------------------------
-    # Step 3: Recursive Bisection
+    # Adım 3: Özyinelemeli İkiye Bölme
     # -----------------------------------------------------------------
 
     @staticmethod
@@ -190,11 +187,11 @@ class HRPBase:
         cov: np.ndarray,
         cluster_indices: list[int],
     ) -> float:
-        """Compute the variance of the inverse-variance portfolio within a cluster.
+        """Bir küme içindeki ters-varyans portföyünün varyansını hesaplar.
 
-        Within the cluster, each asset is weighted proportionally to the
-        inverse of its marginal variance (diagonal element of the
-        covariance sub-matrix).  The cluster variance is then:
+        Küme içinde her varlık, kovaryans alt-matrisinin köşegen elemanının
+        (marjinal varyans) tersine orantılı şekilde ağırlıklandırılır.
+        Küme varyansı şöyle hesaplanır:
 
         .. math::
 
@@ -204,17 +201,17 @@ class HRPBase:
         Parameters
         ----------
         cov:
-            Full covariance matrix, shape ``(N, N)``.
+            Tam kovaryans matrisi, boyut ``(N, N)``.
         cluster_indices:
-            Asset indices belonging to this cluster (into the *full* matrix).
+            Bu kümeye ait varlık indeksleri (*tam* matrise göre).
 
         Returns
         -------
         float
-            Cluster variance under the inverse-variance intra-cluster allocation.
+            Küme içi ters-varyans dağılımı altında küme varyansı.
         """
         cov_sub = cov[np.ix_(cluster_indices, cluster_indices)]
-        # Diagonal variances with epsilon guard
+        # Epsilon korumalı köşegen varyanslar
         diag_var = np.diag(cov_sub).copy()
         diag_var = np.maximum(diag_var, _EPSILON)
         inv_var = 1.0 / diag_var
@@ -227,68 +224,68 @@ class HRPBase:
         cov: np.ndarray,
         ordered_indices: list[int],
     ) -> np.ndarray:
-        """Allocate weights via top-down recursive bisection.
+        """Yukarıdan aşağıya özyinelemeli ikiye bölmeyle ağırlık dağıtır.
 
-        Starting with all ordered assets and a uniform multiplier of 1.0,
-        the algorithm repeatedly:
+        Tüm sıralı varlıklardan ve 1.0 tekil çarpanından başlayarak
+        algoritma sürekli olarak:
 
-        1. Splits the current cluster into left and right halves.
-        2. Computes each half's cluster variance (using inverse-variance
-           intra-cluster weights).
-        3. Allocates fraction ``alpha = 1 - V_L / (V_L + V_R)`` to the
-           left half and ``1 - alpha`` to the right half.  This gives
-           *more* weight to the *less* volatile cluster.
-        4. Recurses until reaching individual assets.
+        1. Mevcut kümeyi sol ve sağ yarıya böler.
+        2. Her yarının küme varyansını hesaplar (küme içi ters-varyans
+           ağırlıkları kullanarak).
+        3. Sol yarıya ``alpha = 1 - V_L / (V_L + V_R)`` payı, sağ yarıya
+           ``1 - alpha`` payı atar. Bu, *daha az* volatil kümeye *daha fazla*
+           ağırlık verir.
+        4. Bireysel varlıklara ulaşana kadar özyinelemeli devam eder.
 
         Parameters
         ----------
         cov:
-            Full annualised covariance matrix, shape ``(N, N)``.
+            Tam yıllık kovaryans matrisi, boyut ``(N, N)``.
         ordered_indices:
-            Asset indices in quasi-diagonal order (output of
-            :meth:`_quasi_diagonalize`).
+            Yarı-köşegen sıradaki varlık indeksleri
+            (:meth:`_quasi_diagonalize` çıktısı).
 
         Returns
         -------
         np.ndarray
-            Weight vector of length ``N``, in *original* asset order.
+            *Orijinal* varlık sırasında ``N`` uzunluklu ağırlık vektörü.
         """
         n_assets = cov.shape[0]
         weights = np.ones(n_assets)
 
-        # Work queue: each entry is a list of asset indices (in quasi-diag
-        # order) that still needs to be split.
+        # İş kuyruğu: her giriş henüz bölünmesi gereken varlık indeksleri
+        # listesidir (yarı-köşegen sırada).
         clusters = [ordered_indices]
 
         while clusters:
             next_clusters = []
             for cluster in clusters:
                 if len(cluster) == 1:
-                    # Leaf -- nothing to split
+                    # Yaprak -- bölünecek bir şey yok
                     continue
 
-                # Split into left and right halves
+                # Sol ve sağ yarıya böl
                 mid = len(cluster) // 2
                 left = cluster[:mid]
                 right = cluster[mid:]
 
-                # Cluster variances
+                # Küme varyansları
                 var_left = HRPBase._get_cluster_var(cov, left)
                 var_right = HRPBase._get_cluster_var(cov, right)
 
-                # Allocation factor: more weight to the lower-variance cluster
+                # Dağıtım faktörü: düşük varyansli kümeye daha fazla ağırlık
                 total_var = var_left + var_right
                 if total_var < _EPSILON:
-                    # Degenerate case: split equally
+                    # Dejenere durum: eşit böl
                     alpha = 0.5
                 else:
                     alpha = 1.0 - var_left / total_var
 
-                # Scale the weight multipliers
+                # Ağırlık çarpanlarını ölçekle
                 weights[left] *= alpha
                 weights[right] *= (1.0 - alpha)
 
-                # Queue children for further splitting
+                # Daha fazla bölme için çocukları kuyruğa ekle
                 if len(left) > 1:
                     next_clusters.append(left)
                 if len(right) > 1:
@@ -299,67 +296,67 @@ class HRPBase:
         return weights
 
     # -----------------------------------------------------------------
-    # Full pipeline (called by subclass get_weights)
+    # Tam pipeline (alt sınıf get_weights tarafından çağrılır)
     # -----------------------------------------------------------------
 
     def _compute_hrp_weights(self, returns: pd.DataFrame) -> pd.Series:
-        """Run the full HRP pipeline and return portfolio weights.
+        """Tam HRP pipeline'ını çalıştırır ve portföy ağırlıklarını döndürür.
 
-        Orchestrates the three steps:
-        1. Covariance estimation via ``self.cov_func``.
-        2. Distance computation via ``self.distance_func``.
-        3. Hierarchical clustering.
-        4. Quasi-diagonalization.
-        5. Recursive bisection.
+        Üç adımı yönetir:
+        1. ``self.cov_func`` ile kovaryans tahmini.
+        2. ``self.distance_func`` ile uzaklık hesabı.
+        3. Hiyerarşik kümeleme.
+        4. Yarı-köşegenleştirme.
+        5. Özyinelemeli ikiye bölme.
 
         Parameters
         ----------
         returns:
-            DataFrame of simple daily returns, shape ``(T, N)``.
-            Columns are ticker symbols.
+            Basit günlük getiriler DataFrame'i, boyut ``(T, N)``.
+            Sütunlar ticker sembollerdir.
 
         Returns
         -------
         pd.Series
-            Portfolio weights indexed by ticker symbol.  Non-negative
-            and summing to 1.0.
+            Ticker sembolüne göre indekslenmiş portföy ağırlıkları. Negatif
+            olmayan ve toplamı 1.0'a eşit değerlerden oluşur.
         """
         n_assets = len(returns.columns)
         tickers = returns.columns.tolist()
 
-        # Step 0: Compute covariance and distance matrices
+        # Adım 0: Kovaryans ve uzaklık matrislerini hesapla
         cov_matrix = self.cov_func(returns)
-        # Some cov_funcs (e.g. ledoit_wolf_covariance) return a tuple
-        # (cov, shrinkage_intensity). Handle both cases.
+        # Bazı cov_func'lar (örn. ledoit_wolf_covariance) bir demet
+        # (cov, shrinkage_intensity) döndürür. Her iki durumu da ele al.
         if isinstance(cov_matrix, tuple):
             cov_matrix = cov_matrix[0]
 
         dist_condensed = self.distance_func(returns)
 
         logger.debug(
-            "HRP pipeline: %d assets, cov shape %s, dist length %d",
+            "HRP pipeline: %d varlık, cov boyutu %s, uzaklık uzunluğu %d",
             n_assets,
             cov_matrix.shape,
             len(dist_condensed),
         )
 
-        # Step 1: Tree clustering
+        # Adım 1: Ağaç kümeleme
         Z = self._tree_clustering(dist_condensed)
 
-        # Step 2: Quasi-diagonalization
+        # Adım 2: Yarı-köşegenleştirme
         ordered_indices = self._quasi_diagonalize(Z)
 
-        logger.debug("Quasi-diagonal order: %s", ordered_indices)
+        logger.debug("Yarı-köşegen sıra: %s", ordered_indices)
 
-        # Step 3: Recursive bisection
+        # Adım 3: Özyinelemeli ikiye bölme
         raw_weights = self._recursive_bisection(cov_matrix, ordered_indices)
 
-        # Post-process: clip tiny negatives, re-normalise
+        # Son işlem: küçük negatifleri kırp, yeniden normalleştir
         raw_weights = np.maximum(raw_weights, 0.0)
         weight_sum = raw_weights.sum()
         if weight_sum < _EPSILON:
-            # Fallback to equal weight if something went catastrophically wrong
-            logger.warning("HRP weights summed to ~0; falling back to equal weight.")
+            # Felaket bir hata oluşursa eşit ağırlığa geri dön
+            logger.warning("HRP ağırlıkları ~0'a toplandı; eşit ağırlığa geri dönülüyor.")
             raw_weights = np.full(n_assets, 1.0 / n_assets)
         else:
             raw_weights = raw_weights / weight_sum
@@ -369,28 +366,28 @@ class HRPBase:
 
 
 # =============================================================================
-# HRP -- concrete model (standard HRP with sample cov + correlation distance)
+# HRP -- somut model (örnek cov + korelasyon mesafeli standart HRP)
 # =============================================================================
 
 
 class HRP(BaseModel, HRPBase):
-    """Standard Hierarchical Risk Parity model.
+    """Standart Hiyerarşik Risk Paritesi modeli.
 
-    Uses sample covariance (annualised) and correlation-based distance.
-    This is the baseline HRP implementation from Lopez de Prado (2016).
+    Örnek kovaryans (yıllıklandırılmış) ve korelasyon tabanlı mesafe kullanır.
+    Bu, Lopez de Prado (2016)'dan temel HRP uygulamasıdır.
 
-    The algorithm avoids matrix inversion entirely and does not require
-    expected return estimates, making it numerically stable and resistant
-    to estimation error -- the key advantages over Markowitz-type optimizers.
+    Algoritma, matris tersini tamamen önler ve beklenen getiri tahmini
+    gerektirmez; bu durum onu Markowitz tipi optimizörlere kıyasla sayısal
+    olarak kararlı ve tahmin hatasına dirençli kılar.
     """
 
     def __init__(self, linkage_method: str = "single") -> None:
-        """Initialize the standard HRP model.
+        """Standart HRP modelini başlatır.
 
         Parameters
         ----------
         linkage_method:
-            Linkage method for hierarchical clustering.  Default ``"single"``.
+            Hiyerarşik kümeleme için bağlantı yöntemi. Varsayılan ``"single"``.
         """
         BaseModel.__init__(self, name="HRP")
         HRPBase.__init__(
@@ -401,45 +398,45 @@ class HRP(BaseModel, HRPBase):
         )
 
     def get_weights(self, returns: pd.DataFrame) -> pd.Series:
-        """Compute HRP portfolio weights.
+        """HRP portföy ağırlıklarını hesaplar.
 
         Parameters
         ----------
         returns:
-            DataFrame of simple daily returns covering the lookback window.
-            Shape ``(T, N)`` where *T >= 2* and *N >= 1*.
-            Columns are ticker symbols.
+            Geriye bakış penceresini kapsayan basit günlük getiriler DataFrame'i.
+            Boyut ``(T, N)``; *T >= 2* ve *N >= 1*.
+            Sütunlar ticker sembollerdir.
 
         Returns
         -------
         pd.Series
-            Portfolio weights indexed by ticker symbol.  All non-negative
-            and summing to 1.0.
+            Ticker sembolüne göre indekslenmiş portföy ağırlıkları. Tamamı
+            negatif olmayan ve toplamı 1.0'a eşit değerlerden oluşur.
 
         Raises
         ------
         ValueError
-            If the returns DataFrame has no columns or fewer than 2 rows.
+            Returns DataFrame'inin sütunu yoksa veya 2'den az satırı varsa.
         """
         n_assets = len(returns.columns)
         if n_assets == 0:
-            raise ValueError("Returns DataFrame has no columns (no assets).")
+            raise ValueError("Returns DataFrame'inin sütunu yok (varlık yok).")
         if len(returns) < 2:
             raise ValueError(
-                "Need at least 2 return observations to estimate covariance, "
-                f"got {len(returns)}."
+                "Kovaryans tahmini için en az 2 getiri gözlemi gerekli, "
+                f"mevcut: {len(returns)}."
             )
 
-        # Single asset: trivial allocation
+        # Tek varlık: önemsiz dağıtım
         if n_assets == 1:
             return pd.Series([1.0], index=returns.columns)
 
         weights = self._compute_hrp_weights(returns)
 
-        # Log summary
+        # Özet logu
         logger.info(
-            "HRP portfolio -- non-zero weights: %d / %d, "
-            "weight range: [%.6f, %.6f]",
+            "HRP portföyü -- sıfırdan büyük ağırlık: %d / %d, "
+            "ağırlık aralığı: [%.6f, %.6f]",
             int((weights > 1e-6).sum()),
             n_assets,
             weights.min(),

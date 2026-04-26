@@ -1,8 +1,8 @@
 """
-Data pipeline for BIST100 portfolio optimization.
+BIST100 portföy optimizasyonu için veri pipeline'ı.
 
-Downloads, cleans, and processes BIST100 price data from Yahoo Finance.
-All prices are TRY-denominated — no USD conversion.
+Yahoo Finance'tan BIST100 fiyat verilerini indirir, temizler ve işler.
+Tüm fiyatlar TRY cinsindendir — USD'ye dönüşüm yapılmaz.
 """
 
 import logging
@@ -37,29 +37,28 @@ def download_raw_prices(
     start: str,
     end: str,
 ) -> pd.DataFrame:
-    """Download adjusted close prices and volume for the given tickers.
+    """Verilen tickerlar için düzeltilmiş kapanış fiyatları ve hacim indirir.
 
-    Uses yfinance batch download for efficiency. Tickers that fail to
-    download (no data, delisted, etc.) are skipped with a warning.
-    Results are saved to data/raw/.
+    Verimlilik için yfinance toplu indirme kullanır. İndirilemeyen tickerlar
+    (veri yok, listeden çıkarılmış vb.) uyarıyla atlanır.
+    Sonuçlar data/raw/ dizinine kaydedilir.
 
     Parameters
     ----------
     tickers:
-        List of Yahoo Finance ticker symbols (e.g. ``["GARAN.IS", "THYAO.IS"]``).
+        Yahoo Finance ticker sembolleri listesi (örn. ``["GARAN.IS", "THYAO.IS"]``).
     start:
-        Start date string in ``YYYY-MM-DD`` format (inclusive).
+        ``YYYY-MM-DD`` formatında başlangıç tarihi (dahil).
     end:
-        End date string in ``YYYY-MM-DD`` format (inclusive).
+        ``YYYY-MM-DD`` formatında bitiş tarihi (dahil).
 
     Returns
     -------
     pd.DataFrame
-        DataFrame of adjusted close prices with tickers as columns and
-        dates as index.  Volume is saved to disk as a side-effect but not
-        returned.
+        Sütunlar ticker, indeks tarih olan düzeltilmiş kapanış fiyatları
+        DataFrame'i. Hacim yan etki olarak diske kaydedilir ama döndürülmez.
     """
-    logger.info("Downloading data for %d tickers from %s to %s", len(tickers), start, end)
+    logger.info("%d ticker için %s'den %s'e veri indiriliyor", len(tickers), start, end)
 
     raw = yf.download(
         tickers,
@@ -71,33 +70,33 @@ def download_raw_prices(
     )
 
     if raw.empty:
-        raise RuntimeError("yfinance returned empty DataFrame — check ticker list and date range.")
+        raise RuntimeError("yfinance boş DataFrame döndürdü — ticker listesini ve tarih aralığını kontrol edin.")
 
-    # yfinance returns a MultiIndex (field, ticker) when multiple tickers
+    # Birden fazla ticker olduğunda yfinance MultiIndex (alan, ticker) döndürür
     if isinstance(raw.columns, pd.MultiIndex):
         prices = raw["Close"].copy()
         volume = raw["Volume"].copy()
     else:
-        # Single ticker edge-case
+        # Tek ticker kenar durumu
         prices = raw[["Close"]].copy()
         prices.columns = tickers
         volume = raw[["Volume"]].copy()
         volume.columns = tickers
 
-    # Drop fully-empty columns (tickers with no data at all)
+    # Tamamen boş sütunları (hiç verisi olmayan tickerlar) kaldır
     before = prices.shape[1]
     prices = prices.dropna(axis=1, how="all")
     volume = volume.dropna(axis=1, how="all")
     dropped = before - prices.shape[1]
     if dropped:
-        logger.warning("Dropped %d tickers with no data at all.", dropped)
+        logger.warning("Hiç verisi olmayan %d ticker kaldırıldı.", dropped)
 
-    # Persist raw data
+    # Ham veriyi kaydet
     RAW_PRICES_PATH.parent.mkdir(parents=True, exist_ok=True)
     prices.to_csv(RAW_PRICES_PATH)
     volume.to_csv(RAW_VOLUME_PATH)
     logger.info(
-        "Saved raw prices (%d tickers, %d rows) to %s",
+        "Ham fiyatlar kaydedildi (%d ticker, %d satır) -> %s",
         prices.shape[1],
         prices.shape[0],
         RAW_PRICES_PATH,
@@ -107,22 +106,22 @@ def download_raw_prices(
 
 
 def clean_prices(prices_df: pd.DataFrame) -> pd.DataFrame:
-    """Drop low-coverage tickers and forward-fill small gaps.
+    """Düşük kapsama sahip tickerları kaldırır ve küçük boşlukları ileri doldurur.
 
-    Steps
-    -----
-    1. Drop any ticker whose missing-value ratio exceeds 20 %.
-    2. Forward-fill gaps of at most 5 consecutive trading days.
+    Adımlar
+    -------
+    1. Eksik değer oranı yüzde 20'yi aşan tickerları kaldır.
+    2. En fazla 5 ardışık işlem gününe ait boşlukları ileri doldur.
 
     Parameters
     ----------
     prices_df:
-        Raw adjusted close prices (dates × tickers).
+        Ham düzeltilmiş kapanış fiyatları (tarih × ticker).
 
     Returns
     -------
     pd.DataFrame
-        Cleaned prices with the same date index.
+        Aynı tarih indeksiyle temizlenmiş fiyatlar.
     """
     n_rows = len(prices_df)
     missing_ratio = prices_df.isna().mean()
@@ -131,7 +130,7 @@ def clean_prices(prices_df: pd.DataFrame) -> pd.DataFrame:
 
     if dropped_tickers:
         logger.warning(
-            "Dropping %d tickers with >20%% missing values: %s",
+            ">%%20 eksik değere sahip %d ticker kaldırılıyor: %s",
             len(dropped_tickers),
             dropped_tickers,
         )
@@ -140,7 +139,7 @@ def clean_prices(prices_df: pd.DataFrame) -> pd.DataFrame:
     cleaned = cleaned.ffill(limit=5)
 
     logger.info(
-        "clean_prices: %d → %d tickers survived (%d rows)",
+        "clean_prices: %d → %d ticker hayatta kaldı (%d satır)",
         prices_df.shape[1],
         cleaned.shape[1],
         n_rows,
@@ -149,23 +148,23 @@ def clean_prices(prices_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_returns(prices_df: pd.DataFrame) -> pd.DataFrame:
-    """Compute simple (arithmetic) daily returns.
+    """Basit (aritmetik) günlük getirileri hesaplar.
 
     Parameters
     ----------
     prices_df:
-        Clean adjusted close prices (dates × tickers).
+        Temiz düzeltilmiş kapanış fiyatları (tarih × ticker).
 
     Returns
     -------
     pd.DataFrame
-        Daily simple returns with the first row dropped (which would be NaN).
-        Returns are **not** log returns; use ``prices_df.pct_change()``.
+        İlk satırı düşürülmüş (NaN olacağından) günlük basit getiriler.
+        Log getiri **değil**; ``prices_df.pct_change()`` kullanılır.
     """
     returns = prices_df.pct_change()
-    returns = returns.iloc[1:]  # drop first NaN row
+    returns = returns.iloc[1:]  # ilk NaN satırını kaldır
     logger.info(
-        "compute_returns: %d trading days, %d tickers",
+        "compute_returns: %d işlem günü, %d ticker",
         returns.shape[0],
         returns.shape[1],
     )
@@ -178,68 +177,67 @@ def select_universe(
     lookback: int,
     top_n: int,
 ) -> list[str]:
-    """Select the liquid universe for a given rebalance date.
+    """Verilen yeniden dengeleme tarihi için likit evreni seçer.
 
-    Uses average daily dollar volume (price × volume) over the lookback
-    window to rank stocks, then returns the ``top_n`` most liquid tickers
-    that also have at least ``MIN_HISTORY_DAYS`` of return observations in
-    the window.
+    Hisseleri sıralamak üzere geriye bakış penceresindeki ortalama günlük
+    dolar hacmi (fiyat × hacim) kullanılır; ardından pencerede en az
+    ``MIN_HISTORY_DAYS`` getiri gözlemi olan ``top_n`` en likit ticker döndürülür.
 
     Parameters
     ----------
     returns_df:
-        Daily simple returns (dates × tickers).
+        Günlük basit getiriler (tarih × ticker).
     date:
-        Rebalance date.  Only data **strictly before** this date is used to
-        avoid look-ahead bias.
+        Yeniden dengeleme tarihi. İleri görüş yanlılığını önlemek için
+        yalnızca bu tarihten **kesinlikle önceki** veriler kullanılır.
     lookback:
-        Number of trading days to look back from ``date``.
+        ``date``'ten geriye bakılacak işlem günü sayısı.
     top_n:
-        Number of tickers to return.
+        Döndürülecek ticker sayısı.
 
     Returns
     -------
     list[str]
-        Ticker symbols for the selected universe (up to ``top_n`` stocks).
+        Seçilen evren için ticker sembolleri (en fazla ``top_n`` hisse).
     """
-    # Slice the lookback window (no look-ahead)
+    # Geriye bakış penceresini dilimleme (ileri görüş yok)
     window_returns = returns_df.loc[:date].iloc[-lookback:]
 
-    # Filter: require at least MIN_HISTORY_DAYS non-NaN returns
+    # Filtre: en az MIN_HISTORY_DAYS adet NaN olmayan getiri gerekli
     obs_counts = window_returns.notna().sum()
     eligible = obs_counts[obs_counts >= MIN_HISTORY_DAYS].index.tolist()
 
     if not eligible:
-        logger.warning("select_universe: no eligible tickers at %s", date)
+        logger.warning("select_universe: %s tarihinde uygun ticker yok", date)
         return []
 
-    # Load volume and price data for dollar-volume ranking
+    # Dolar hacmine göre sıralama için hacim ve fiyat verilerini yükle
     try:
         volume = pd.read_csv(RAW_VOLUME_PATH, index_col=0, parse_dates=True)
         prices = pd.read_csv(RAW_PRICES_PATH, index_col=0, parse_dates=True)
     except FileNotFoundError:
         logger.warning(
-            "Volume/price files not found; falling back to return-variance ranking."
+            "Hacim/fiyat dosyaları bulunamadı; getiri-varyans sıralamasına geri dönülüyor."
         )
-        # Fallback: rank by return variance (lower = more stable/liquid proxy)
+        # Yedek: getiri varyansına göre sırala (düşük = daha kararlı/likit vekil)
         eligible_df = window_returns[eligible]
         ranked = eligible_df.std().sort_values().head(top_n)
         return ranked.index.tolist()
 
-    # Restrict to eligible tickers present in volume/price
+    # Uygun tickerları hacim/fiyatta mevcut olanlarla kısıtla
     available = [t for t in eligible if t in volume.columns and t in prices.columns]
     if not available:
-        logger.warning("select_universe: no tickers with volume data at %s", date)
+        logger.warning("select_universe: %s tarihinde hacim verisi olan ticker yok", date)
         return eligible[:top_n]
 
     vol_window = volume.loc[:date].iloc[-lookback:][available]
     px_window = prices.loc[:date].iloc[-lookback:][available]
 
-    # Average daily dollar volume
+    # Ortalama günlük dolar hacmi
     dollar_vol = (px_window * vol_window).mean()
     top_tickers = dollar_vol.sort_values(ascending=False).head(top_n).index.tolist()
 
-    logger.debug("select_universe at %s: selected %d tickers", date, len(top_tickers))
+    logger.debug("select_universe %s tarihinde: %d ticker seçildi", date, len(top_tickers))
     return top_tickers
 
 
@@ -247,25 +245,25 @@ def get_rebalance_dates(
     returns_df: pd.DataFrame,
     freq: str,
 ) -> list[pd.Timestamp]:
-    """Generate rebalance dates snapped to valid trading days.
+    """Geçerli işlem günlerine yapıştırılmış yeniden dengeleme tarihleri oluşturur.
 
-    Creates a date range using the given pandas frequency string and snaps
-    each generated date to the nearest **forward** trading day that exists
-    in ``returns_df.index``.  Dates beyond the returns index are dropped.
+    Verilen pandas frekans dizesini kullanarak tarih aralığı oluşturur ve
+    her tarihi ``returns_df.index``'te mevcut en yakın **ilerleyen** işlem
+    gününe yapıştırır. Returns indeksinin ötesindeki tarihler kaldırılır.
 
     Parameters
     ----------
     returns_df:
-        Daily simple returns (dates × tickers).  Its index defines the set
-        of valid trading days.
+        Günlük basit getiriler (tarih × ticker). İndeksi geçerli işlem
+        günleri kümesini tanımlar.
     freq:
-        Pandas frequency string, e.g. ``"MS"`` for month-start.
+        Pandas frekans dizesi, örn. ay başı için ``"MS"``.
 
     Returns
     -------
     list[pd.Timestamp]
-        Sorted list of rebalance timestamps, each present in the returns
-        index.
+        Her biri returns indeksinde mevcut olan, sıralı yeniden dengeleme
+        zaman damgaları listesi.
     """
     trading_days = returns_df.index
     start = trading_days.min()
@@ -275,65 +273,65 @@ def get_rebalance_dates(
     rebalance_dates = []
 
     for d in candidate_dates:
-        # Find the first valid trading day >= d
+        # d'ye >= ilk geçerli işlem gününü bul
         future = trading_days[trading_days >= d]
         if len(future) == 0:
             continue
         rebalance_dates.append(future[0])
 
-    # Deduplicate (in case two candidates snap to the same day)
+    # Tekrarlananları kaldır (iki aday aynı güne yapıştırılabilir)
     rebalance_dates = sorted(set(rebalance_dates))
     logger.info(
-        "get_rebalance_dates: %d rebalance dates from %s to %s",
+        "get_rebalance_dates: %s'den %s'e %d yeniden dengeleme tarihi",
         len(rebalance_dates),
-        rebalance_dates[0] if rebalance_dates else "N/A",
-        rebalance_dates[-1] if rebalance_dates else "N/A",
+        rebalance_dates[0] if rebalance_dates else "YOK",
+        rebalance_dates[-1] if rebalance_dates else "YOK",
     )
     return rebalance_dates
 
 
 def run_pipeline() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Orchestrate the full data pipeline.
+    """Tam veri pipeline'ını yönetir.
 
-    Downloads raw data (or loads from cache), cleans prices, and computes
-    returns.  Processed DataFrames are saved to ``data/processed/``.
+    Ham veriyi indirir (veya önbellekten yükler), fiyatları temizler ve
+    getirileri hesaplar. İşlenmiş DataFrame'ler ``data/processed/``'e kaydedilir.
 
     Returns
     -------
     tuple[pd.DataFrame, pd.DataFrame]
-        ``(prices_df, returns_df)`` — clean prices and simple daily returns.
+        ``(prices_df, returns_df)`` — temiz fiyatlar ve basit günlük getiriler.
     """
-    # Check for cached processed data
+    # Önbelleğe alınmış işlenmiş veriyi kontrol et
     if PROCESSED_PRICES_PATH.exists() and PROCESSED_RETURNS_PATH.exists():
-        logger.info("Loading cached processed data from %s", DATA_DIR / "processed")
+        logger.info("Önbelleğe alınmış işlenmiş veri yükleniyor: %s", DATA_DIR / "processed")
         prices_df = pd.read_csv(PROCESSED_PRICES_PATH, index_col=0, parse_dates=True)
         returns_df = pd.read_csv(PROCESSED_RETURNS_PATH, index_col=0, parse_dates=True)
         logger.info(
-            "Loaded: %d tickers, %d price rows, %d return rows",
+            "Yüklendi: %d ticker, %d fiyat satırı, %d getiri satırı",
             prices_df.shape[1],
             prices_df.shape[0],
             returns_df.shape[0],
         )
         return prices_df, returns_df
 
-    # --- Step 1: Download ---
+    # --- Adım 1: İndir ---
     if RAW_PRICES_PATH.exists():
-        logger.info("Loading raw prices from cache at %s", RAW_PRICES_PATH)
+        logger.info("Ham fiyatlar önbellekten yükleniyor: %s", RAW_PRICES_PATH)
         raw_prices = pd.read_csv(RAW_PRICES_PATH, index_col=0, parse_dates=True)
     else:
         raw_prices = download_raw_prices(BIST100_TICKERS, BACKTEST_START, BACKTEST_END)
 
-    # --- Step 2: Clean ---
+    # --- Adım 2: Temizle ---
     prices_df = clean_prices(raw_prices)
 
-    # --- Step 3: Returns ---
+    # --- Adım 3: Getiriler ---
     returns_df = compute_returns(prices_df)
 
-    # --- Persist processed data ---
+    # --- İşlenmiş veriyi kaydet ---
     PROCESSED_PRICES_PATH.parent.mkdir(parents=True, exist_ok=True)
     prices_df.to_csv(PROCESSED_PRICES_PATH)
     returns_df.to_csv(PROCESSED_RETURNS_PATH)
-    logger.info("Saved processed data to %s", DATA_DIR / "processed")
+    logger.info("İşlenmiş veri kaydedildi: %s", DATA_DIR / "processed")
 
     return prices_df, returns_df
 
@@ -344,7 +342,7 @@ if __name__ == "__main__":
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
     prices, returns = run_pipeline()
-    print(f"\nPrices shape : {prices.shape}")
-    print(f"Returns shape: {returns.shape}")
-    print(f"\nDate range   : {returns.index[0].date()} → {returns.index[-1].date()}")
-    print(f"Tickers      : {returns.columns.tolist()}")
+    print(f"\nFiyatlar boyutu : {prices.shape}")
+    print(f"Getiriler boyutu: {returns.shape}")
+    print(f"\nTarih aralığı   : {returns.index[0].date()} → {returns.index[-1].date()}")
+    print(f"Tickerlar       : {returns.columns.tolist()}")

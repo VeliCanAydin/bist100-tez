@@ -1,16 +1,16 @@
-"""Covariance matrix estimators for portfolio optimization.
+"""Portföy optimizasyonu için kovaryans matrisi tahmincileri.
 
-Provides three estimators of increasing sophistication:
+Artan karmaşıklıkta üç tahminci sunar:
 
-1. **Sample covariance** — the textbook MLE estimator.
-2. **Ledoit-Wolf shrinkage** — optimal linear shrinkage toward a structured target,
-   reducing estimation error in high-dimensional settings.
-3. **Random Matrix Theory (RMT) filtering** — removes eigenvalues consistent with
-   the Marchenko–Pastur distribution of pure-noise correlation matrices, keeping
-   only statistically significant signal eigenvalues.
+1. **Örnek kovaryans** — ders kitabındaki MLE tahmincisi.
+2. **Ledoit-Wolf küçültme** — yapılandırılmış bir hedefe doğru optimal doğrusal
+   küçültme; yüksek boyutlu durumlarda tahmin hatasını azaltır.
+3. **Rastgele Matris Teorisi (RMT) filtreleme** — salt gürültü korelasyon
+   matrislerinin Marchenko–Pastur dağılımıyla uyumlu özdeğerleri kaldırarak
+   yalnızca istatistiksel olarak anlamlı sinyal özdeğerlerini korur.
 
-All estimators accept a ``pd.DataFrame`` of *daily simple returns* and return an
-**annualised** covariance matrix (daily × 252).
+Tüm tahminciler *günlük basit getirilerden* oluşan ``pd.DataFrame`` kabul eder ve
+**yıllıklandırılmış** kovaryans matrisi (günlük × 252) döndürür.
 """
 
 import logging
@@ -25,12 +25,12 @@ TRADING_DAYS_PER_YEAR = 252
 
 
 # =============================================================================
-# 1. Sample covariance
+# 1. Örnek kovaryans
 # =============================================================================
 
 
 def sample_covariance(returns: pd.DataFrame) -> np.ndarray:
-    """Compute the annualised sample covariance matrix.
+    """Yıllıklandırılmış örnek kovaryans matrisini hesaplar.
 
     .. math::
 
@@ -40,65 +40,65 @@ def sample_covariance(returns: pd.DataFrame) -> np.ndarray:
     Parameters
     ----------
     returns:
-        DataFrame of daily simple returns, shape ``(T, N)``.
+        Günlük basit getiriler DataFrame'i, boyut ``(T, N)``.
 
     Returns
     -------
     np.ndarray
-        Annualised covariance matrix, shape ``(N, N)``.
+        Yıllıklandırılmış kovaryans matrisi, boyut ``(N, N)``.
     """
-    cov = returns.cov().values  # uses ddof=1
+    cov = returns.cov().values  # ddof=1 kullanır
     return cov * TRADING_DAYS_PER_YEAR
 
 
 # =============================================================================
-# 2. Ledoit-Wolf shrinkage
+# 2. Ledoit-Wolf küçültme
 # =============================================================================
 
 
 def ledoit_wolf_covariance(
     returns: pd.DataFrame,
 ) -> tuple[np.ndarray, float]:
-    """Compute the Ledoit-Wolf shrinkage covariance estimator, annualised.
+    """Ledoit-Wolf küçültme kovaryans tahmincisini, yıllıklandırılmış olarak hesaplar.
 
-    The Ledoit-Wolf estimator computes the optimal convex combination:
+    Ledoit-Wolf tahmincisi optimal dışbükey kombinasyonu hesaplar:
 
     .. math::
 
         \\Sigma_{\\text{LW}} = \\alpha \\, F + (1 - \\alpha) \\, S
 
-    where *S* is the sample covariance, *F* is a structured target (by default
-    sklearn uses the scaled identity), and *α* is the shrinkage intensity chosen
-    to minimise expected squared Frobenius loss.
+    burada *S* örnek kovaryansı, *F* yapılandırılmış bir hedeftir (sklearn
+    varsayılan olarak ölçeklenmiş birim matrisi kullanır) ve *α* beklenen
+    karesel Frobenius kaybını minimize etmek için seçilen küçültme yoğunluğudur.
 
     Parameters
     ----------
     returns:
-        DataFrame of daily simple returns, shape ``(T, N)``.
+        Günlük basit getiriler DataFrame'i, boyut ``(T, N)``.
 
     Returns
     -------
     tuple[np.ndarray, float]
-        - Annualised shrinkage covariance matrix, shape ``(N, N)``.
-        - Shrinkage intensity *α* ∈ [0, 1].
+        - Yıllıklandırılmış küçültme kovaryans matrisi, boyut ``(N, N)``.
+        - Küçültme yoğunluğu *α* ∈ [0, 1].
     """
     lw = LedoitWolf().fit(returns.values)
     shrinkage = float(lw.shrinkage_)
     cov = lw.covariance_ * TRADING_DAYS_PER_YEAR
-    logger.info("Ledoit-Wolf shrinkage intensity: %.4f", shrinkage)
+    logger.info("Ledoit-Wolf küçültme yoğunluğu: %.4f", shrinkage)
     return cov, shrinkage
 
 
 # =============================================================================
-# 3. Random Matrix Theory (Marchenko-Pastur) filtering
+# 3. Rastgele Matris Teorisi (Marchenko-Pastur) filtreleme
 # =============================================================================
 
 
 def marchenko_pastur_pdf(x: np.ndarray, q: float) -> np.ndarray:
-    """Evaluate the Marchenko–Pastur probability density function.
+    """Marchenko–Pastur olasılık yoğunluk fonksiyonunu değerlendirir.
 
-    The MP distribution describes the eigenvalue density of a sample
-    correlation matrix estimated from i.i.d. Gaussian noise:
+    MP dağılımı, i.i.d. Gaussian gürültüden tahmin edilen örnek korelasyon
+    matrisinin özdeğer yoğunluğunu açıklar:
 
     .. math::
 
@@ -106,20 +106,20 @@ def marchenko_pastur_pdf(x: np.ndarray, q: float) -> np.ndarray:
         \\frac{\\sqrt{(\\lambda_{+} - \\lambda)(\\lambda - \\lambda_{-})}}
         {\\lambda}
 
-    where :math:`q = T/N`, :math:`\\lambda_{\\pm} = (1 \\pm 1/\\sqrt{q})^2`,
-    and :math:`\\sigma^2 = 1` (correlation matrix).
+    burada :math:`q = T/N`, :math:`\\lambda_{\\pm} = (1 \\pm 1/\\sqrt{q})^2`
+    ve :math:`\\sigma^2 = 1` (korelasyon matrisi).
 
     Parameters
     ----------
     x:
-        Eigenvalue grid at which to evaluate the density.
+        Yoğunluğun değerlendirileceği özdeğer ızgarası.
     q:
-        Ratio T/N (number of observations / number of variables).
+        T/N oranı (gözlem sayısı / değişken sayısı).
 
     Returns
     -------
     np.ndarray
-        PDF values.  Zero outside the support [λ₋, λ₊].
+        PDF değerleri. [λ₋, λ₊] desteği dışında sıfırdır.
     """
     lambda_max = (1.0 + 1.0 / np.sqrt(q)) ** 2
     lambda_min = (1.0 - 1.0 / np.sqrt(q)) ** 2
@@ -132,13 +132,13 @@ def marchenko_pastur_pdf(x: np.ndarray, q: float) -> np.ndarray:
 
 
 def rmt_filtered_covariance(returns: pd.DataFrame) -> np.ndarray:
-    """Compute the RMT-filtered (denoised) covariance matrix, annualised.
+    """RMT filtrelenmiş (gürültüsüzleştirilmiş) kovaryans matrisini, yıllıklandırılmış olarak hesaplar.
 
-    Procedure
-    ---------
-    1. Compute the sample correlation matrix *C*.
-    2. Eigendecompose *C* = *V* diag(*λ*) *V*ᵀ.
-    3. Determine Marchenko–Pastur bounds:
+    Prosedür
+    --------
+    1. Örnek korelasyon matrisi *C*'yi hesapla.
+    2. *C* = *V* diag(*λ*) *V*ᵀ şeklinde özayrıştır.
+    3. Marchenko–Pastur sınırlarını belirle:
 
        .. math::
 
@@ -146,52 +146,52 @@ def rmt_filtered_covariance(returns: pd.DataFrame) -> np.ndarray:
            \\lambda_{+} = (1 + 1/\\sqrt{q})^2, \\quad
            \\lambda_{-} = (1 - 1/\\sqrt{q})^2
 
-    4. Eigenvalues in [λ₋, λ₊] are noise → replace with their mean.
-    5. Eigenvalues above λ₊ are signal → keep unchanged.
-    6. Reconstruct the cleaned correlation matrix and re-impose unit diagonal.
-    7. Convert back to covariance via original standard deviations and annualise.
+    4. [λ₋, λ₊] aralığındaki özdeğerler gürültüdür → ortalamaları ile değiştir.
+    5. λ₊ üzerindeki özdeğerler sinyaldir → değiştirmeden bırak.
+    6. Temizlenmiş korelasyon matrisini yeniden oluştur ve birim köşegeni yeniden uygula.
+    7. Orijinal standart sapmalar aracılığıyla kovaryansa geri dönüştür ve yıllıklandır.
 
     Parameters
     ----------
     returns:
-        DataFrame of daily simple returns, shape ``(T, N)``.
+        Günlük basit getiriler DataFrame'i, boyut ``(T, N)``.
 
     Returns
     -------
     np.ndarray
-        Annualised RMT-filtered covariance matrix, shape ``(N, N)``.
+        Yıllıklandırılmış RMT filtrelenmiş kovaryans matrisi, boyut ``(N, N)``.
     """
     T, N = returns.shape
     q = T / N
 
-    # Standard deviations (daily) for later reconstruction
+    # Sonraki yeniden oluşturma için günlük standart sapmalar
     stds = returns.std(ddof=1).values  # (N,)
 
-    # Sample correlation matrix
+    # Örnek korelasyon matrisi
     corr = returns.corr().values  # (N, N)
 
-    # Eigendecompose (eigenvalues in ascending order)
+    # Özayrıştırma (özdeğerler artan sırada)
     eigenvalues, eigenvectors = np.linalg.eigh(corr)
 
-    # Marchenko-Pastur bounds
+    # Marchenko-Pastur sınırları
     lambda_max = (1.0 + 1.0 / np.sqrt(q)) ** 2
     lambda_min = (1.0 - 1.0 / np.sqrt(q)) ** 2
 
     logger.info(
-        "RMT filter: T=%d, N=%d, q=%.2f, MP bounds=[%.4f, %.4f]",
+        "RMT filtresi: T=%d, N=%d, q=%.2f, MP sınırları=[%.4f, %.4f]",
         T, N, q, lambda_min, lambda_max,
     )
 
-    # Classify eigenvalues
+    # Özdeğerleri sınıflandır
     noise_mask = (eigenvalues >= lambda_min) & (eigenvalues <= lambda_max)
     signal_mask = eigenvalues > lambda_max
-    below_mask = eigenvalues < lambda_min  # negative or very small
+    below_mask = eigenvalues < lambda_min  # negatif veya çok küçük
 
     n_signal = int(signal_mask.sum())
     n_noise = int(noise_mask.sum()) + int(below_mask.sum())
-    logger.info("RMT filter: %d signal eigenvalues, %d noise eigenvalues", n_signal, n_noise)
+    logger.info("RMT filtresi: %d sinyal özdeğeri, %d gürültü özdeğeri", n_signal, n_noise)
 
-    # Replace noise eigenvalues with their average to preserve the trace
+    # İzi korumak için gürültü özdeğerlerini ortalamaları ile değiştir
     noise_eigenvalues = eigenvalues[noise_mask | below_mask]
     if len(noise_eigenvalues) > 0:
         noise_mean = noise_eigenvalues.mean()
@@ -201,22 +201,22 @@ def rmt_filtered_covariance(returns: pd.DataFrame) -> np.ndarray:
     filtered_eigenvalues = eigenvalues.copy()
     filtered_eigenvalues[noise_mask | below_mask] = noise_mean
 
-    # Ensure no negative eigenvalues (positive semi-definiteness)
+    # Negatif özdeğer olmamasını sağla (pozitif yarı-kesinlik)
     filtered_eigenvalues = np.maximum(filtered_eigenvalues, 1e-10)
 
-    # Reconstruct cleaned correlation matrix
+    # Temizlenmiş korelasyon matrisini yeniden oluştur
     corr_clean = eigenvectors @ np.diag(filtered_eigenvalues) @ eigenvectors.T
 
-    # Re-impose unit diagonal for a proper correlation matrix
+    # Uygun korelasyon matrisi için birim köşegeni yeniden uygula
     diag_inv_sqrt = 1.0 / np.sqrt(np.diag(corr_clean))
     corr_clean = corr_clean * np.outer(diag_inv_sqrt, diag_inv_sqrt)
 
-    # Ensure exact symmetry
+    # Tam simetriyi sağla
     corr_clean = (corr_clean + corr_clean.T) / 2.0
     np.fill_diagonal(corr_clean, 1.0)
 
-    # Convert correlation back to covariance: Σ = diag(σ) × C × diag(σ)
+    # Korelasyonu kovaryansa dönüştür: Σ = diag(σ) × C × diag(σ)
     cov_clean = np.outer(stds, stds) * corr_clean
 
-    # Annualise
+    # Yıllıklandır
     return cov_clean * TRADING_DAYS_PER_YEAR

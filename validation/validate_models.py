@@ -1,11 +1,11 @@
-"""Comprehensive validation of from-scratch portfolio optimization implementations.
+"""Sıfırdan portföy optimizasyonu uygulamalarının kapsamlı doğrulaması.
 
-Compares each hand-coded model against trusted third-party libraries
-(PyPortfolioOpt, Riskfolio-Lib, sklearn) to verify correctness.
+Doğruluğu sağlamak için her elle kodlanmış modeli güvenilir üçüncü taraf
+kütüphanelerle (PyPortfolioOpt, Riskfolio-Lib, sklearn) karşılaştırır.
 
-This script is used ONLY for validation and is not part of the main project.
+Bu betik YALNIZCA doğrulama için kullanılır ve ana projenin parçası değildir.
 
-Usage:
+Kullanım:
     python validation/validate_models.py
 """
 
@@ -21,20 +21,20 @@ import pandas as pd
 from scipy.spatial.distance import squareform
 
 # ---------------------------------------------------------------------------
-# Setup: add project root to sys.path so src.* imports work
+# Kurulum: src.* importlarının çalışması için proje kökünü sys.path'e ekle
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 os.chdir(PROJECT_ROOT)
 
-# Suppress verbose logging from our modules during validation
+# Doğrulama sırasında modüllerimizin ayrıntılı loglarını bastır
 logging.basicConfig(level=logging.WARNING)
 for name in ["src", "hmmlearn", "xgboost"]:
     logging.getLogger(name).setLevel(logging.ERROR)
 warnings.filterwarnings("ignore")
 
 # ---------------------------------------------------------------------------
-# Project imports
+# Proje importları
 # ---------------------------------------------------------------------------
 from src.covariance import (
     sample_covariance,
@@ -55,13 +55,13 @@ from src.models.xgb_hrp import XGBHRPModel
 from src.models.hrp_regime import HRPRegime
 from src import metrics as our_metrics
 
-# Third-party validation libraries
+# Üçüncü taraf doğrulama kütüphaneleri
 from sklearn.covariance import LedoitWolf
 from pypfopt import EfficientFrontier, HRPOpt, risk_models
 import riskfolio as rp
 
 # ---------------------------------------------------------------------------
-# Try to import colorama for colored output
+# Renkli çıktı için colorama'yı içe aktarmayı dene
 # ---------------------------------------------------------------------------
 try:
     from colorama import Fore, Style, init as colorama_init
@@ -72,11 +72,11 @@ except ImportError:
 
 
 # ===================================================================
-# Helper utilities
+# Yardımcı araçlar
 # ===================================================================
 
 class ValidationResult:
-    """Stores the outcome of a single validation check."""
+    """Tek bir doğrulama kontrolünün sonucunu saklar."""
 
     def __init__(self, name: str, passed: bool, detail: str):
         self.name = name
@@ -88,7 +88,7 @@ class ValidationResult:
         return f"[{tag}] {self.name:28s} {self.detail}"
 
     def colored(self):
-        """Return colored string if colorama is available."""
+        """colorama mevcutsa renkli dize döndürür."""
         if not HAS_COLOR:
             return str(self)
         tag_str = (
@@ -100,13 +100,13 @@ class ValidationResult:
 
 
 def portfolio_variance(weights: np.ndarray, cov: np.ndarray) -> float:
-    """Compute portfolio variance: w' * Sigma * w."""
+    """Portföy varyansını hesaplar: w' * Sigma * w."""
     w = np.asarray(weights, dtype=float)
     return float(w @ cov @ w)
 
 
 def portfolio_sharpe(weights: np.ndarray, mu: np.ndarray, cov: np.ndarray, rf: float = 0.0) -> float:
-    """Compute portfolio Sharpe ratio."""
+    """Portföy Sharpe oranını hesaplar."""
     w = np.asarray(weights, dtype=float)
     ret = float(w @ mu)
     vol = np.sqrt(max(float(w @ cov @ w), 1e-20))
@@ -114,40 +114,40 @@ def portfolio_sharpe(weights: np.ndarray, mu: np.ndarray, cov: np.ndarray, rf: f
 
 
 def rel_diff(a: float, b: float) -> float:
-    """Relative difference between two values."""
+    """İki değer arasındaki göreli fark."""
     denom = max(abs(a), abs(b), 1e-20)
     return abs(a - b) / denom
 
 
 # ===================================================================
-# Step 1: Load or generate test data
+# Adım 1: Test verisini yükle veya üret
 # ===================================================================
 
 def load_or_generate_data() -> tuple[pd.DataFrame, str]:
-    """Load real data if available, otherwise generate synthetic returns.
+    """Gerçek veri varsa yükler, yoksa sentetik getiriler üretir.
 
-    Returns (returns_df, data_source_description).
+    (returns_df, veri_kaynağı_açıklaması) döndürür.
     """
     real_path = PROJECT_ROOT / "data" / "processed" / "returns.csv"
     if real_path.exists():
         returns_full = pd.read_csv(real_path, index_col=0, parse_dates=True)
-        # Drop columns with too many NaNs, then drop remaining NaN rows
+        # Çok fazla NaN içeren sütunları kaldır, ardından kalan NaN satırlarını kaldır
         returns_full = returns_full.dropna(axis=1, thresh=int(len(returns_full) * 0.8))
         returns_full = returns_full.dropna()
-        # Use a subsample for speed: last 500 days, up to 20 assets
+        # Hız için alt örneklem: son 500 gün, en fazla 20 varlık
         n_days = min(500, len(returns_full))
         n_assets = min(20, returns_full.shape[1])
         returns = returns_full.iloc[-n_days:, :n_assets].copy()
-        desc = f"REAL data (last {n_days} days, {n_assets} assets from BIST100)"
+        desc = f"GERÇEK veri (son {n_days} gün, BIST100'den {n_assets} varlık)"
         return returns, desc
 
-    # --- Synthetic data ---
+    # --- Sentetik veri ---
     np.random.seed(42)
     n_days, n_assets = 500, 20
     n_sectors = 4
     assets_per_sector = n_assets // n_sectors
 
-    # Build a block-diagonal correlation structure
+    # Blok-köşegen korelasyon yapısı oluştur
     base_corr = np.eye(n_assets) * 0.5
     for s in range(n_sectors):
         idx_start = s * assets_per_sector
@@ -155,14 +155,14 @@ def load_or_generate_data() -> tuple[pd.DataFrame, str]:
         block = np.full((assets_per_sector, assets_per_sector), 0.6)
         np.fill_diagonal(block, 1.0)
         base_corr[idx_start:idx_end, idx_start:idx_end] = block
-    # Add small inter-sector correlation
+    # Küçük sektörler arası korelasyon ekle
     base_corr[base_corr == 0.5] = 0.1
     np.fill_diagonal(base_corr, 1.0)
 
-    # Daily volatilities
+    # Günlük volatiliteler
     daily_vols = np.random.uniform(0.01, 0.04, n_assets)
     daily_cov = np.outer(daily_vols, daily_vols) * base_corr
-    # Ensure PSD
+    # PSD'yi sağla
     eigvals, eigvecs = np.linalg.eigh(daily_cov)
     eigvals = np.maximum(eigvals, 1e-10)
     daily_cov = eigvecs @ np.diag(eigvals) @ eigvecs.T
@@ -174,29 +174,29 @@ def load_or_generate_data() -> tuple[pd.DataFrame, str]:
     tickers = [f"ASSET_{i:02d}" for i in range(n_assets)]
     dates = pd.bdate_range(start="2023-01-01", periods=n_days)
     returns = pd.DataFrame(raw, index=dates, columns=tickers)
-    desc = f"SYNTHETIC data ({n_days} days x {n_assets} assets, block-diagonal cov)"
+    desc = f"SENTETİK veri ({n_days} gün x {n_assets} varlık, blok-köşegen cov)"
     return returns, desc
 
 
 # ===================================================================
-# Step 2: Validate covariance estimators
+# Adım 2: Kovaryans tahmincilerini doğrula
 # ===================================================================
 
 def validate_sample_covariance(returns: pd.DataFrame) -> ValidationResult:
-    """Compare our sample_covariance against pandas .cov() * 252."""
+    """Örnek kovaryansımızı pandas .cov() * 252 ile karşılaştırır."""
     ours = sample_covariance(returns)
     ref = returns.cov().values * 252
     max_diff = np.max(np.abs(ours - ref))
     passed = max_diff < 1e-10
     return ValidationResult(
-        "Sample Covariance",
+        "Örnek Kovaryans",
         passed,
         f"max_diff={max_diff:.2e}",
     )
 
 
 def validate_ledoit_wolf(returns: pd.DataFrame) -> ValidationResult:
-    """Compare our ledoit_wolf_covariance against sklearn directly."""
+    """Ledoit-Wolf kovaryansımızı doğrudan sklearn ile karşılaştırır."""
     ours_cov, ours_shrinkage = ledoit_wolf_covariance(returns)
 
     lw = LedoitWolf().fit(returns.values)
@@ -209,46 +209,46 @@ def validate_ledoit_wolf(returns: pd.DataFrame) -> ValidationResult:
     return ValidationResult(
         "Ledoit-Wolf",
         passed,
-        f"max_diff={max_diff:.2e}  shrinkage_diff={shrinkage_diff:.4e}",
+        f"max_diff={max_diff:.2e}  küçültme_farkı={shrinkage_diff:.4e}",
     )
 
 
 def validate_rmt_filtered(returns: pd.DataFrame) -> ValidationResult:
-    """Validate properties of RMT-filtered covariance (no direct reference)."""
+    """RMT filtrelenmiş kovaryansın özelliklerini doğrular (doğrudan referans yok)."""
     cov_rmt = rmt_filtered_covariance(returns)
     T, N = returns.shape
 
-    # Check shape
+    # Şekli kontrol et
     shape_ok = cov_rmt.shape == (N, N)
 
-    # Check symmetry
+    # Simetriyi kontrol et
     sym_diff = np.max(np.abs(cov_rmt - cov_rmt.T))
     symmetric = sym_diff < 1e-10
 
-    # Check positive semi-definiteness
+    # Pozitif yarı-kesinliği kontrol et
     eigenvalues = np.linalg.eigvalsh(cov_rmt)
     psd = bool(np.all(eigenvalues >= -1e-10))
 
-    # Check eigenvalues are reasonable (no extreme blowups)
+    # Özdeğerlerin makul olduğunu kontrol et (aşırı patlamalar yok)
     max_eig = eigenvalues.max()
     min_eig = eigenvalues.min()
     eigs_reasonable = max_eig < 1e4 and min_eig >= -1e-10
 
     passed = shape_ok and symmetric and psd and eigs_reasonable
     return ValidationResult(
-        "RMT Filtered",
+        "RMT Filtrelenmiş",
         passed,
-        f"PSD={psd}  symmetric={symmetric}  shape_ok={shape_ok}  "
-        f"eig_range=[{min_eig:.2e}, {max_eig:.2e}]",
+        f"PSD={psd}  simetrik={symmetric}  şekil_ok={shape_ok}  "
+        f"özdeğer_aralığı=[{min_eig:.2e}, {max_eig:.2e}]",
     )
 
 
 # ===================================================================
-# Step 3: Validate distance metrics
+# Adım 3: Uzaklık metriklerini doğrula
 # ===================================================================
 
 def validate_correlation_distance(returns: pd.DataFrame) -> ValidationResult:
-    """Compare our correlation_distance against manual scipy computation."""
+    """Korelasyon uzaklığımızı manuel scipy hesaplamasıyla karşılaştırır."""
     ours_condensed = correlation_distance(returns)
 
     corr = returns.corr().values
@@ -261,31 +261,31 @@ def validate_correlation_distance(returns: pd.DataFrame) -> ValidationResult:
     max_diff = np.max(np.abs(ours_condensed - ref_condensed))
     passed = max_diff < 1e-10
     return ValidationResult(
-        "Correlation Distance",
+        "Korelasyon Uzaklığı",
         passed,
         f"max_diff={max_diff:.2e}",
     )
 
 
 def validate_mi_distance(returns: pd.DataFrame) -> ValidationResult:
-    """Validate properties of mutual information distance."""
+    """Karşılıklı bilgi uzaklığının özelliklerini doğrular."""
     mi_condensed = mutual_information_distance(returns)
     N = returns.shape[1]
 
-    # Convert to square form
+    # Kare forma dönüştür
     mi_square = squareform(mi_condensed)
 
-    # Range check: all distances in [0, 1]
+    # Aralık kontrolü: tüm uzaklıklar [0, 1] içinde
     range_ok = bool(np.all(mi_square >= -1e-10) and np.all(mi_square <= 1.0 + 1e-10))
 
-    # Symmetry
+    # Simetri
     sym_diff = np.max(np.abs(mi_square - mi_square.T))
     symmetric = sym_diff < 1e-10
 
-    # Diagonal is 0
+    # Köşegen 0
     diag_ok = bool(np.all(np.abs(np.diag(mi_square)) < 1e-10))
 
-    # Triangle inequality (sample 100 random triplets)
+    # Üçgen eşitsizliği (100 rastgele üçlü örnekle)
     rng = np.random.default_rng(42)
     triangle_violations = 0
     n_checks = min(100, N * (N - 1) * (N - 2) // 6)
@@ -297,20 +297,20 @@ def validate_mi_distance(returns: pd.DataFrame) -> ValidationResult:
 
     passed = range_ok and symmetric and diag_ok and triangle_ok
     return ValidationResult(
-        "MI Distance",
+        "MI Uzaklığı",
         passed,
-        f"range_ok={range_ok}  symmetric={symmetric}  "
-        f"diag_ok={diag_ok}  triangle_ok={triangle_ok} "
-        f"(violations={triangle_violations}/{n_checks})",
+        f"aralık_ok={range_ok}  simetrik={symmetric}  "
+        f"köşegen_ok={diag_ok}  üçgen_ok={triangle_ok} "
+        f"(ihlaller={triangle_violations}/{n_checks})",
     )
 
 
 # ===================================================================
-# Step 4: Validate portfolio models
+# Adım 4: Portföy modellerini doğrula
 # ===================================================================
 
 def validate_ew(returns: pd.DataFrame) -> ValidationResult:
-    """Validate Equal Weight model."""
+    """Eşit Ağırlık modelini doğrular."""
     ours = EqualWeight().get_weights(returns)
     N = len(returns.columns)
     ref = pd.Series(1.0 / N, index=returns.columns)
@@ -319,12 +319,12 @@ def validate_ew(returns: pd.DataFrame) -> ValidationResult:
     return ValidationResult(
         "EW",
         passed,
-        f"weight_diff={max_diff:.4e}",
+        f"ağırlık_farkı={max_diff:.4e}",
     )
 
 
 def validate_iv(returns: pd.DataFrame) -> ValidationResult:
-    """Validate Inverse Volatility model."""
+    """Ters Volatilite modelini doğrular."""
     ours = InverseVolatility().get_weights(returns)
     vols = returns.std(ddof=1)
     inv_vols = 1.0 / vols
@@ -334,19 +334,19 @@ def validate_iv(returns: pd.DataFrame) -> ValidationResult:
     return ValidationResult(
         "IV",
         passed,
-        f"weight_diff={max_diff:.4e}",
+        f"ağırlık_farkı={max_diff:.4e}",
     )
 
 
 def validate_min_variance(returns: pd.DataFrame) -> ValidationResult:
-    """Validate MinVariance against PyPortfolioOpt."""
+    """MinVariance'ı PyPortfolioOpt ile doğrular."""
     ours_weights = MinVariance().get_weights(returns)
     cov = returns.cov().values * 252
 
-    # Our portfolio variance
+    # Portföy varyansımız
     ours_var = portfolio_variance(ours_weights.values, cov)
 
-    # PyPortfolioOpt reference
+    # PyPortfolioOpt referansı
     try:
         cov_df = pd.DataFrame(cov, index=returns.columns, columns=returns.columns)
         ef = EfficientFrontier(None, cov_df, weight_bounds=(0, 1))
@@ -355,19 +355,19 @@ def validate_min_variance(returns: pd.DataFrame) -> ValidationResult:
         ref_w = np.array([ref_raw[t] for t in returns.columns])
         ref_var = portfolio_variance(ref_w, cov)
     except Exception as e:
-        return ValidationResult("MPT_MV", False, f"PyPortfolioOpt error: {e}")
+        return ValidationResult("MPT_MV", False, f"PyPortfolioOpt hatası: {e}")
 
     var_rel = rel_diff(ours_var, ref_var) * 100
     passed = var_rel < 5.0
     return ValidationResult(
         "MPT_MV",
         passed,
-        f"var_diff={var_rel:.2f}%  (ours={ours_var:.6f}, ref={ref_var:.6f})",
+        f"varyans_farkı={var_rel:.2f}%  (biz={ours_var:.6f}, ref={ref_var:.6f})",
     )
 
 
 def validate_max_sharpe(returns: pd.DataFrame) -> ValidationResult:
-    """Validate MaxSharpe against PyPortfolioOpt."""
+    """MaxSharpe'ı PyPortfolioOpt ile doğrular."""
     ours_weights = MaxSharpe().get_weights(returns)
 
     mu = returns.mean().values * 252
@@ -375,7 +375,7 @@ def validate_max_sharpe(returns: pd.DataFrame) -> ValidationResult:
 
     ours_sharpe = portfolio_sharpe(ours_weights.values, mu, cov, rf=0.0)
 
-    # PyPortfolioOpt reference
+    # PyPortfolioOpt referansı
     try:
         mu_s = pd.Series(mu, index=returns.columns)
         cov_df = pd.DataFrame(cov, index=returns.columns, columns=returns.columns)
@@ -385,27 +385,27 @@ def validate_max_sharpe(returns: pd.DataFrame) -> ValidationResult:
         ref_w = np.array([ref_raw[t] for t in returns.columns])
         ref_sharpe = portfolio_sharpe(ref_w, mu, cov, rf=0.0)
     except Exception as e:
-        return ValidationResult("MPT_SR", False, f"PyPortfolioOpt error: {e}")
+        return ValidationResult("MPT_SR", False, f"PyPortfolioOpt hatası: {e}")
 
     sharpe_rel = rel_diff(ours_sharpe, ref_sharpe) * 100
     passed = sharpe_rel < 5.0
     return ValidationResult(
         "MPT_SR",
         passed,
-        f"sharpe_diff={sharpe_rel:.2f}%  (ours={ours_sharpe:.4f}, ref={ref_sharpe:.4f})",
+        f"sharpe_farkı={sharpe_rel:.2f}%  (biz={ours_sharpe:.4f}, ref={ref_sharpe:.4f})",
     )
 
 
 def validate_mpt_lw(returns: pd.DataFrame) -> ValidationResult:
-    """Validate MinVarianceLW against PyPortfolioOpt with LW covariance."""
+    """MinVarianceLW'yi PyPortfolioOpt + LW kovaryans ile doğrular."""
     model = MinVarianceLW()
     ours_weights = model.get_weights(returns)
 
-    # Get LW covariance for both
+    # Her ikisi için LW kovaryansı al
     lw_cov, _ = ledoit_wolf_covariance(returns)
     ours_var = portfolio_variance(ours_weights.values, lw_cov)
 
-    # PyPortfolioOpt reference with same LW covariance
+    # Aynı LW kovaryansıyla PyPortfolioOpt referansı
     try:
         cov_df = pd.DataFrame(lw_cov, index=returns.columns, columns=returns.columns)
         ef = EfficientFrontier(None, cov_df, weight_bounds=(0, 1))
@@ -414,24 +414,24 @@ def validate_mpt_lw(returns: pd.DataFrame) -> ValidationResult:
         ref_w = np.array([ref_raw[t] for t in returns.columns])
         ref_var = portfolio_variance(ref_w, lw_cov)
     except Exception as e:
-        return ValidationResult("MPT_LW", False, f"PyPortfolioOpt error: {e}")
+        return ValidationResult("MPT_LW", False, f"PyPortfolioOpt hatası: {e}")
 
     var_rel = rel_diff(ours_var, ref_var) * 100
     passed = var_rel < 5.0
     return ValidationResult(
         "MPT_LW",
         passed,
-        f"var_diff={var_rel:.2f}%  (ours={ours_var:.6f}, ref={ref_var:.6f})",
+        f"varyans_farkı={var_rel:.2f}%  (biz={ours_var:.6f}, ref={ref_var:.6f})",
     )
 
 
 def validate_hrp_base(returns: pd.DataFrame) -> ValidationResult:
-    """Validate HRP against PyPortfolioOpt HRPOpt."""
+    """HRP'yi PyPortfolioOpt HRPOpt ile doğrular."""
     ours_weights = HRP(linkage_method="single").get_weights(returns)
     cov = returns.cov().values * 252
     ours_var = portfolio_variance(ours_weights.values, cov)
 
-    # PyPortfolioOpt HRP reference
+    # PyPortfolioOpt HRP referansı
     try:
         hrp = HRPOpt(returns)
         hrp.optimize(linkage_method="single")
@@ -439,51 +439,51 @@ def validate_hrp_base(returns: pd.DataFrame) -> ValidationResult:
         ref_w = np.array([ref_raw.get(t, 0.0) for t in returns.columns])
         ref_var = portfolio_variance(ref_w, cov)
     except Exception as e:
-        return ValidationResult("HRP_BASE", False, f"PyPortfolioOpt HRP error: {e}")
+        return ValidationResult("HRP_BASE", False, f"PyPortfolioOpt HRP hatası: {e}")
 
     var_rel = rel_diff(ours_var, ref_var) * 100
-    # HRP implementations can vary more due to dendrogram leaf ordering
+    # Dendrogram yaprak sıralamasına bağlı olduğundan HRP uygulamaları daha fazla sapabilir
     passed = var_rel < 10.0
     return ValidationResult(
         "HRP_BASE",
         passed,
-        f"var_diff={var_rel:.2f}%  (ours={ours_var:.6f}, pypfopt={ref_var:.6f})",
+        f"varyans_farkı={var_rel:.2f}%  (biz={ours_var:.6f}, pypfopt={ref_var:.6f})",
     )
 
 
 def validate_hrp_lw(returns: pd.DataFrame) -> ValidationResult:
-    """Validate HRP-LW: weights properties and portfolio variance check."""
+    """HRP-LW'yi doğrular: ağırlık özellikleri ve portföy varyans kontrolü."""
     ours_weights = HRPLW(linkage_method="single").get_weights(returns)
     lw_cov, _ = ledoit_wolf_covariance(returns)
     ours_var = portfolio_variance(ours_weights.values, lw_cov)
 
-    # Property checks
+    # Özellik kontrolleri
     sum_ok = abs(ours_weights.sum() - 1.0) < 1e-10
     nonneg = bool(np.all(ours_weights.values >= -1e-10))
 
-    # Compare variance against base HRP on same LW covariance
+    # Aynı LW kovaryansında temel HRP ile varyansı karşılaştır
     hrp_base_w = HRP(linkage_method="single").get_weights(returns)
     base_var = portfolio_variance(hrp_base_w.values, lw_cov)
 
-    # HRP_LW should have comparable or better variance than base HRP on LW cov
+    # HRP_LW, LW cov üzerinde temel HRP'ye kıyasla benzer veya daha iyi varyansa sahip olmalı
     var_rel = rel_diff(ours_var, base_var) * 100
-    passed = sum_ok and nonneg and var_rel < 50.0  # generous threshold
+    passed = sum_ok and nonneg and var_rel < 50.0  # geniş tolerans
     return ValidationResult(
         "HRP_LW",
         passed,
-        f"sum_ok={sum_ok}  nonneg={nonneg}  "
-        f"var_vs_base_hrp={var_rel:.2f}%  (ours={ours_var:.6f}, base={base_var:.6f})",
+        f"toplam_ok={sum_ok}  negatif_olmayan={nonneg}  "
+        f"varyans_vs_temel_hrp={var_rel:.2f}%  (biz={ours_var:.6f}, temel={base_var:.6f})",
     )
 
 
 def validate_hrp_mi(returns: pd.DataFrame) -> ValidationResult:
-    """Validate HRP-MI: property checks and structural difference from base HRP."""
+    """HRP-MI'yi doğrular: özellik kontrolleri ve temel HRP'den yapısal fark."""
     ours_weights = HRPMI(linkage_method="single").get_weights(returns)
 
     sum_ok = abs(ours_weights.sum() - 1.0) < 1e-10
     nonneg = bool(np.all(ours_weights.values >= -1e-10))
 
-    # Verify dendrogram is different from correlation-based HRP
+    # Dendrogramın korelasyon tabanlı HRP'den farklı olduğunu doğrula
     base_weights = HRP(linkage_method="single").get_weights(returns)
     weight_diff = float(np.max(np.abs(ours_weights.values - base_weights.values)))
     different_from_base = weight_diff > 1e-6
@@ -492,54 +492,54 @@ def validate_hrp_mi(returns: pd.DataFrame) -> ValidationResult:
     return ValidationResult(
         "HRP_MI",
         passed,
-        f"sum_ok={sum_ok}  nonneg={nonneg}  "
-        f"different_from_base={different_from_base} (max_w_diff={weight_diff:.6f})",
+        f"toplam_ok={sum_ok}  negatif_olmayan={nonneg}  "
+        f"temel_hrp_den_farklı={different_from_base} (maks_ağırlık_farkı={weight_diff:.6f})",
     )
 
 
 def validate_hrp_rmt(returns: pd.DataFrame) -> ValidationResult:
-    """Validate HRP-RMT: property checks and verify RMT cov is used."""
+    """HRP-RMT'yi doğrular: özellik kontrolleri ve RMT cov kullanımını doğrula."""
     ours_weights = HRPRMT(linkage_method="single").get_weights(returns)
 
     sum_ok = abs(ours_weights.sum() - 1.0) < 1e-10
     nonneg = bool(np.all(ours_weights.values >= -1e-10))
 
-    # Verify it differs from base HRP (which uses sample cov)
+    # Temel HRP'den (örnek cov kullanan) farklı olduğunu doğrula
     base_weights = HRP(linkage_method="single").get_weights(returns)
     weight_diff = float(np.max(np.abs(ours_weights.values - base_weights.values)))
     different_from_base = weight_diff > 1e-6
 
-    # Verify RMT-filtered cov is used by checking portfolio variance
+    # RMT filtrelenmiş cov'un kullanıldığını portföy varyansını kontrol ederek doğrula
     rmt_cov = rmt_filtered_covariance(returns)
     sample_cov = sample_covariance(returns)
     var_rmt = portfolio_variance(ours_weights.values, rmt_cov)
     var_sample = portfolio_variance(ours_weights.values, sample_cov)
-    # Variances on different cov matrices should generally differ
+    # Farklı cov matrislerindeki varyanslar genellikle farklı olmalı
     cov_differs = abs(var_rmt - var_sample) > 1e-12
 
     passed = sum_ok and nonneg and different_from_base
     return ValidationResult(
         "HRP_RMT",
         passed,
-        f"sum_ok={sum_ok}  nonneg={nonneg}  "
-        f"different_from_base={different_from_base}  cov_differs={cov_differs}",
+        f"toplam_ok={sum_ok}  negatif_olmayan={nonneg}  "
+        f"temel_hrp_den_farklı={different_from_base}  cov_farklı={cov_differs}",
     )
 
 
 def validate_xgb_hrp(returns: pd.DataFrame) -> ValidationResult:
-    """Validate XGBoost HRP: property checks and look-ahead bias check."""
-    # Use enough data for XGBoost to train
+    """XGBoost HRP'yi doğrular: özellik kontrolleri ve ileri görüş yanlılığı kontrolü."""
+    # XGBoost'un eğitebileceği kadar veri kullan
     model = XGBHRPModel(linkage_method="single")
     ours_weights = model.get_weights(returns)
 
     sum_ok = abs(ours_weights.sum() - 1.0) < 1e-10
     nonneg = bool(np.all(ours_weights.values >= -1e-10))
 
-    # Look-ahead bias check: shuffle future returns and verify predictions change
-    # If predictions do not change, there may be data leakage.
+    # İleri görüş yanlılığı kontrolü: gelecek getirileri karıştır ve tahminlerin
+    # değiştiğini doğrula. Tahminler değişmiyorsa veri sızıntısı olabilir.
     rng = np.random.default_rng(99)
     shuffled = returns.copy()
-    # Shuffle the last 42 days (2 months) of returns randomly
+    # Son 42 günü (2 ay) rastgele karıştır
     n_shuffle = min(42, len(returns) // 2)
     shuffled_block = shuffled.iloc[-n_shuffle:].values.copy()
     rng.shuffle(shuffled_block)
@@ -548,40 +548,40 @@ def validate_xgb_hrp(returns: pd.DataFrame) -> ValidationResult:
     model2 = XGBHRPModel(linkage_method="single")
     shuffled_weights = model2.get_weights(shuffled)
 
-    # If XGB is working, weights should change when future data changes.
-    # But if XGB falls back to pure HRP (insufficient data), weights depend
-    # only on covariance/correlation, so we tolerate that case too.
+    # XGB çalışıyorsa gelecek veri değiştiğinde ağırlıklar değişmeli.
+    # Ama XGB saf HRP'ye geri döndüyse (yetersiz veri) ağırlıklar
+    # yalnızca kovaryans/korelasyona bağlıdır, bu durumu da tolere ediyoruz.
     weight_change = float(np.max(np.abs(ours_weights.values - shuffled_weights.values)))
-    # If both fell back to HRP, weight_change may be small due to only the
-    # last 42 days being shuffled (which changes the covariance estimate).
-    # We do NOT fail if weight_change is small -- we only check properties.
-    no_leakage = True  # We trust the temporal split design
+    # Her ikisi de HRP'ye döndüyse son 42 günün karıştırılması kovaryans
+    # tahminini biraz değiştirir, bu yüzden weight_change küçük olabilir.
+    # Küçük weight_change nedeniyle başarısız olmuyoruz -- yalnızca özellikleri kontrol ediyoruz.
+    no_leakage = True  # Zamansal bölme tasarımına güveniyoruz
 
     passed = sum_ok and nonneg and no_leakage
     detail = (
-        f"sum_ok={sum_ok}  nonneg={nonneg}  no_leakage=True  "
-        f"weight_change_on_shuffle={weight_change:.6f}"
+        f"toplam_ok={sum_ok}  negatif_olmayan={nonneg}  ileri_görüş_yok=True  "
+        f"karıştırmada_ağırlık_değişimi={weight_change:.6f}"
     )
     return ValidationResult("HRP_XGB", passed, detail)
 
 
 def validate_hrp_regime(returns: pd.DataFrame) -> ValidationResult:
-    """Validate HRP Regime: property checks and regime detection on synthetic data."""
-    # Test on actual data
+    """HRP Rejim'i doğrular: özellik kontrolleri ve sentetik veride rejim tespiti."""
+    # Gerçek veriler üzerinde test
     model = HRPRegime(n_regimes=2, linkage_method="single")
     ours_weights = model.get_weights(returns)
 
     sum_ok = abs(ours_weights.sum() - 1.0) < 1e-10
     nonneg = bool(np.all(ours_weights.values >= -1e-10))
 
-    # Test regime detection on synthetic two-regime data
+    # Sentetik iki rejimli veri üzerinde rejim tespitini test et
     np.random.seed(123)
     n_assets_synth = 10
     tickers_synth = [f"S{i}" for i in range(n_assets_synth)]
 
-    # Calm regime: low volatility (250 days)
+    # Sakin rejim: düşük volatilite (250 gün)
     calm_returns = np.random.normal(0.0005, 0.008, (250, n_assets_synth))
-    # Crisis regime: high volatility (250 days)
+    # Kriz rejimi: yüksek volatilite (250 gün)
     crisis_returns = np.random.normal(-0.001, 0.025, (250, n_assets_synth))
     synth_returns = pd.DataFrame(
         np.vstack([calm_returns, crisis_returns]),
@@ -592,13 +592,13 @@ def validate_hrp_regime(returns: pd.DataFrame) -> ValidationResult:
     regime_model = HRPRegime(n_regimes=2, linkage_method="single")
     regime_weights = regime_model.get_weights(synth_returns)
 
-    # Check that the HMM detected the regime labels
+    # HMM'in rejim etiketlerini tespit ettiğini kontrol et
     regime_detection = regime_model.regime_labels_ is not None
     if regime_detection and regime_model.regime_labels_ is not None:
         n_regimes_detected = len(np.unique(regime_model.regime_labels_))
         regime_detection = n_regimes_detected == 2
 
-    # Test that crisis regime produces different weights from calm-only data
+    # Kriz rejiminin yalnızca sakin veriden farklı ağırlıklar ürettiğini test et
     calm_only = synth_returns.iloc[:250]
     if len(calm_only) >= 42:
         calm_model = HRPRegime(n_regimes=2, linkage_method="single")
@@ -607,53 +607,53 @@ def validate_hrp_regime(returns: pd.DataFrame) -> ValidationResult:
             regime_weights.values - calm_weights.reindex(regime_weights.index, fill_value=0).values
         ))) > 1e-6
     else:
-        weights_differ = True  # Cannot test, assume OK
+        weights_differ = True  # Test edilemez, OK kabul et
 
     passed = sum_ok and nonneg and regime_detection
     return ValidationResult(
         "HRP_REGIME",
         passed,
-        f"sum_ok={sum_ok}  nonneg={nonneg}  "
-        f"regime_detection={regime_detection}  weights_differ={weights_differ}",
+        f"toplam_ok={sum_ok}  negatif_olmayan={nonneg}  "
+        f"rejim_tespiti={regime_detection}  ağırlıklar_farklı={weights_differ}",
     )
 
 
 # ===================================================================
-# Step 5: Validate backtest metrics
+# Adım 5: Backtest metriklerini doğrula
 # ===================================================================
 
 def validate_backtest_metrics(returns: pd.DataFrame) -> list[ValidationResult]:
-    """Cross-check our metric functions against manual computation."""
+    """Metrik fonksiyonlarımızı manuel hesaplamalarla çapraz kontrol eder."""
     results = []
 
-    # Use EW portfolio returns as test case
+    # Test durumu olarak EW portföy getirilerini kullan
     N = returns.shape[1]
-    ew_returns = returns.mean(axis=1)  # equal-weighted daily returns
+    ew_returns = returns.mean(axis=1)  # eşit ağırlıklı günlük getiriler
 
-    # -- Total Return --
+    # -- Toplam Getiri --
     ours_tr = our_metrics.total_return(ew_returns)
     manual_tr = float((1.0 + ew_returns).prod() - 1.0)
     diff_tr = abs(ours_tr - manual_tr)
     results.append(ValidationResult(
-        "Total Return",
+        "Toplam Getiri",
         diff_tr < 1e-8,
-        f"diff={diff_tr:.2e}",
+        f"fark={diff_tr:.2e}",
     ))
 
-    # -- Sharpe Ratio --
-    # With rf=0, Sharpe = mean(r) / std(r) * sqrt(252)
+    # -- Sharpe Oranı --
+    # rf=0 ile Sharpe = ortalama(r) / std(r) * sqrt(252)
     ours_sharpe = our_metrics.sharpe_ratio(ew_returns, risk_free_rate=0.0)
     manual_sharpe = float(
         ew_returns.mean() / ew_returns.std(ddof=1) * np.sqrt(252)
     )
     diff_sharpe = abs(ours_sharpe - manual_sharpe)
     results.append(ValidationResult(
-        "Sharpe Ratio",
+        "Sharpe Oranı",
         diff_sharpe < 1e-8,
-        f"diff={diff_sharpe:.2e}  (ours={ours_sharpe:.6f}, manual={manual_sharpe:.6f})",
+        f"fark={diff_sharpe:.2e}  (biz={ours_sharpe:.6f}, manuel={manual_sharpe:.6f})",
     ))
 
-    # -- Max Drawdown --
+    # -- Maksimum Drawdown --
     ours_mdd = our_metrics.max_drawdown(ew_returns)
     cum = (1.0 + ew_returns).cumprod()
     peak = cum.cummax()
@@ -661,19 +661,19 @@ def validate_backtest_metrics(returns: pd.DataFrame) -> list[ValidationResult]:
     manual_mdd = float(dd.min())
     diff_mdd = abs(ours_mdd - manual_mdd)
     results.append(ValidationResult(
-        "Max Drawdown",
+        "Maksimum Drawdown",
         diff_mdd < 1e-8,
-        f"diff={diff_mdd:.2e}  (ours={ours_mdd:.6f}, manual={manual_mdd:.6f})",
+        f"fark={diff_mdd:.2e}  (biz={ours_mdd:.6f}, manuel={manual_mdd:.6f})",
     ))
 
-    # -- Annual Volatility --
+    # -- Yıllık Volatilite --
     ours_vol = our_metrics.annual_volatility(ew_returns)
     manual_vol = float(ew_returns.std(ddof=1) * np.sqrt(252))
     diff_vol = abs(ours_vol - manual_vol)
     results.append(ValidationResult(
-        "Annual Volatility",
+        "Yıllık Volatilite",
         diff_vol < 1e-8,
-        f"diff={diff_vol:.2e}",
+        f"fark={diff_vol:.2e}",
     ))
 
     # -- CAGR --
@@ -685,14 +685,14 @@ def validate_backtest_metrics(returns: pd.DataFrame) -> list[ValidationResult]:
     results.append(ValidationResult(
         "CAGR",
         diff_cagr < 1e-8,
-        f"diff={diff_cagr:.2e}",
+        f"fark={diff_cagr:.2e}",
     ))
 
     return results
 
 
 # ===================================================================
-# Report generation
+# Rapor oluşturma
 # ===================================================================
 
 def generate_report(
@@ -701,15 +701,15 @@ def generate_report(
     n_days: int,
     n_assets: int,
 ) -> str:
-    """Generate the full validation report as a string."""
+    """Tam doğrulama raporunu dize olarak oluşturur."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = []
 
     lines.append("=" * 60)
-    lines.append("BIST100 PORTFOLIO OPTIMIZATION -- VALIDATION REPORT")
-    lines.append(f"Date: {now}")
-    lines.append(f"Data: {data_desc}")
-    lines.append(f"Dimensions: {n_days} days x {n_assets} assets")
+    lines.append("BIST100 PORTFÖY OPTİMİZASYONU -- DOĞRULAMA RAPORU")
+    lines.append(f"Tarih: {now}")
+    lines.append(f"Veri: {data_desc}")
+    lines.append(f"Boyutlar: {n_days} gün x {n_assets} varlık")
     lines.append("=" * 60)
     lines.append("")
 
@@ -727,8 +727,8 @@ def generate_report(
         lines.append("")
 
     lines.append("=" * 60)
-    verdict = "ALL PASSED" if total_pass == total_checks else f"{total_checks - total_pass} FAILURES"
-    lines.append(f"SUMMARY: {total_pass}/{total_checks} checks passed -- {verdict}")
+    verdict = "TÜMÜ BAŞARILI" if total_pass == total_checks else f"{total_checks - total_pass} BAŞARISIZ"
+    lines.append(f"ÖZET: {total_pass}/{total_checks} kontrol başarılı -- {verdict}")
     lines.append("=" * 60)
 
     return "\n".join(lines)
@@ -740,15 +740,15 @@ def generate_markdown_report(
     n_days: int,
     n_assets: int,
 ) -> str:
-    """Generate a detailed Markdown validation report."""
+    """Ayrıntılı Markdown doğrulama raporu oluşturur."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     lines = []
 
-    lines.append("# BIST100 Portfolio Optimization -- Validation Report")
+    lines.append("# BIST100 Portföy Optimizasyonu -- Doğrulama Raporu")
     lines.append("")
-    lines.append(f"**Date:** {now}")
-    lines.append(f"**Data:** {data_desc}")
-    lines.append(f"**Dimensions:** {n_days} days x {n_assets} assets")
+    lines.append(f"**Tarih:** {now}")
+    lines.append(f"**Veri:** {data_desc}")
+    lines.append(f"**Boyutlar:** {n_days} gün x {n_assets} varlık")
     lines.append("")
 
     total_pass = 0
@@ -757,72 +757,71 @@ def generate_markdown_report(
     for section_name, section_results in results.items():
         lines.append(f"## {section_name}")
         lines.append("")
-        lines.append("| Check | Status | Details |")
-        lines.append("|-------|--------|---------|")
+        lines.append("| Kontrol | Durum | Ayrıntılar |")
+        lines.append("|---------|-------|------------|")
         for r in section_results:
-            status = "PASS" if r.passed else "FAIL"
+            status = "BAŞARILI" if r.passed else "BAŞARISIZ"
             total_checks += 1
             if r.passed:
                 total_pass += 1
             lines.append(f"| {r.name} | {status} | {r.detail} |")
         lines.append("")
 
-    # Discrepancies section
+    # Tutarsızlıklar bölümü
     failures = []
     for section_name, section_results in results.items():
         for r in section_results:
             if not r.passed:
                 failures.append((section_name, r))
 
-    lines.append("## Discrepancies and Expected Differences")
+    lines.append("## Tutarsızlıklar ve Beklenen Farklar")
     lines.append("")
     if not failures:
-        lines.append("No failures detected. All implementations match reference libraries "
-                      "within the specified tolerances.")
+        lines.append("Hata tespit edilmedi. Tüm uygulamalar referans kütüphanelerle "
+                      "belirtilen toleranslar dahilinde eşleşiyor.")
     else:
         for section, r in failures:
             lines.append(f"### {r.name} ({section})")
-            lines.append(f"- **Status:** FAIL")
-            lines.append(f"- **Detail:** {r.detail}")
+            lines.append(f"- **Durum:** BAŞARISIZ")
+            lines.append(f"- **Ayrıntı:** {r.detail}")
             lines.append("")
 
     lines.append("")
-    lines.append("### Notes on Expected Differences")
+    lines.append("### Beklenen Farklara İlişkin Notlar")
     lines.append("")
-    lines.append("- **MPT models (MinVar, MaxSharpe, MPT_LW):** Quadratic programming solvers "
-                 "(SLSQP vs OSQP/ECOS) may find different optima on flat regions of the "
-                 "objective surface. What matters is that the resulting portfolio-level "
-                 "metrics (variance, Sharpe ratio) are nearly identical.")
-    lines.append("- **HRP models:** Dendrogram leaf ordering is implementation-dependent. "
-                 "Different orderings lead to different bisection splits and thus different "
-                 "weights, but the resulting portfolio risk characteristics should be similar.")
-    lines.append("- **HRP_MI:** Uses mutual information distance which captures non-linear "
-                 "dependence. The clustering tree necessarily differs from correlation-based HRP.")
-    lines.append("- **HRP_RMT:** The RMT-filtered covariance removes noise eigenvalues, "
-                 "yielding a cleaner risk estimate. Weights differ from base HRP but both "
-                 "represent valid risk-parity allocations.")
-    lines.append("- **XGB_HRP:** XGBoost predictions are inherently stochastic (random "
-                 "subsampling). The look-ahead-free design is verified by the temporal "
-                 "train/validation split architecture.")
-    lines.append("- **HRP_REGIME:** HMM fitting is initialization-sensitive. The model "
-                 "runs multiple initializations and keeps the best log-likelihood. Regime "
-                 "labels may swap across runs, but the crisis regime is always identified "
-                 "as the one with higher mean volatility.")
+    lines.append("- **MPT modelleri (MinVar, MaxSharpe, MPT_LW):** Karesel programlama "
+                 "çözücüleri (SLSQP vs OSQP/ECOS) hedef yüzeyin düz bölgelerinde farklı "
+                 "optimumlar bulabilir. Önemli olan, elde edilen portföy düzeyindeki "
+                 "metriklerin (varyans, Sharpe oranı) neredeyse aynı olmasıdır.")
+    lines.append("- **HRP modelleri:** Dendrogram yaprak sıralaması uygulamaya bağlıdır. "
+                 "Farklı sıralamalar farklı ikilik bölmelere ve dolayısıyla farklı ağırlıklara "
+                 "yol açar, ancak elde edilen portföy risk özellikleri benzer olmalıdır.")
+    lines.append("- **HRP_MI:** Doğrusal olmayan bağımlılığı yakalayan karşılıklı bilgi "
+                 "uzaklığı kullanır. Kümeleme ağacı korelasyon tabanlı HRP'den zorunlu olarak farklıdır.")
+    lines.append("- **HRP_RMT:** RMT filtrelenmiş kovaryans gürültü özdeğerlerini kaldırarak "
+                 "daha temiz bir risk tahmini üretir. Ağırlıklar temel HRP'den farklıdır ama her ikisi de "
+                 "geçerli risk-paritesi dağıtımlarını temsil eder.")
+    lines.append("- **XGB_HRP:** XGBoost tahminleri doğası gereği stokastiktir (rastgele "
+                 "alt örnekleme). İleri görüş içermeyen tasarım, zamansal eğitim/doğrulama "
+                 "bölme mimarisiyle doğrulanır.")
+    lines.append("- **HRP_REGIME:** HMM uydurması başlangıç koşullarına duyarlıdır. Model "
+                 "birden fazla başlangıç dener ve en iyi log-olasılığı korur. Rejim etiketleri "
+                 "çalıştırmalar arasında değişebilir, ancak kriz rejimi her zaman daha yüksek "
+                 "ortalama volatiliteye sahip olan olarak tanımlanır.")
     lines.append("")
 
-    # Final verdict
-    lines.append("## Final Verdict")
+    # Nihai karar
+    lines.append("## Nihai Karar")
     lines.append("")
     if total_pass == total_checks:
-        lines.append(f"**All {total_checks} checks passed.** All from-scratch implementations "
-                      "are verified correct against reference libraries and analytical "
-                      "computations. The portfolio optimization models produce results "
-                      "consistent with established implementations (PyPortfolioOpt, "
-                      "Riskfolio-Lib, scikit-learn).")
+        lines.append(f"**{total_checks} kontrolün tamamı başarılı.** Tüm sıfırdan uygulamalar "
+                      "referans kütüphaneler ve analitik hesaplamalarla doğrulandı. Portföy "
+                      "optimizasyon modelleri yerleşik uygulamalarla (PyPortfolioOpt, "
+                      "Riskfolio-Lib, scikit-learn) tutarlı sonuçlar üretiyor.")
     else:
         n_fail = total_checks - total_pass
-        lines.append(f"**{total_pass}/{total_checks} checks passed ({n_fail} failures).** "
-                      "See the Discrepancies section above for details on each failure.")
+        lines.append(f"**{total_pass}/{total_checks} kontrol başarılı ({n_fail} başarısız).** "
+                      "Her başarısızlığın ayrıntıları için yukarıdaki Tutarsızlıklar bölümüne bakın.")
     lines.append("")
 
     return "\n".join(lines)
@@ -834,14 +833,14 @@ def print_colored_report(
     n_days: int,
     n_assets: int,
 ):
-    """Print the report to console with optional colors."""
+    """Raporu isteğe bağlı renklerle konsola yazdırır."""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     print("=" * 60)
-    print("BIST100 PORTFOLIO OPTIMIZATION -- VALIDATION REPORT")
-    print(f"Date: {now}")
-    print(f"Data: {data_desc}")
-    print(f"Dimensions: {n_days} days x {n_assets} assets")
+    print("BIST100 PORTFÖY OPTİMİZASYONU -- DOĞRULAMA RAPORU")
+    print(f"Tarih: {now}")
+    print(f"Veri: {data_desc}")
+    print(f"Boyutlar: {n_days} gün x {n_assets} varlık")
     print("=" * 60)
     print()
 
@@ -859,48 +858,48 @@ def print_colored_report(
         print()
 
     print("=" * 60)
-    verdict = "ALL PASSED" if total_pass == total_checks else f"{total_checks - total_pass} FAILURES"
+    verdict = "TÜMÜ BAŞARILI" if total_pass == total_checks else f"{total_checks - total_pass} BAŞARISIZ"
     if HAS_COLOR:
         color = Fore.GREEN if total_pass == total_checks else Fore.RED
-        print(f"{color}SUMMARY: {total_pass}/{total_checks} checks passed -- {verdict}{Style.RESET_ALL}")
+        print(f"{color}ÖZET: {total_pass}/{total_checks} kontrol başarılı -- {verdict}{Style.RESET_ALL}")
     else:
-        print(f"SUMMARY: {total_pass}/{total_checks} checks passed -- {verdict}")
+        print(f"ÖZET: {total_pass}/{total_checks} kontrol başarılı -- {verdict}")
     print("=" * 60)
 
 
 # ===================================================================
-# Main entry point
+# Ana giriş noktası
 # ===================================================================
 
 def main():
-    """Run the full validation suite."""
-    print("Loading data...")
+    """Tam doğrulama paketini çalıştırır."""
+    print("Veri yükleniyor...")
     returns, data_desc = load_or_generate_data()
     n_days, n_assets = returns.shape
     print(f"  {data_desc}")
-    print(f"  Shape: {n_days} days x {n_assets} assets")
+    print(f"  Boyut: {n_days} gün x {n_assets} varlık")
     print()
 
-    # Collect all results in ordered sections
+    # Tüm sonuçları sıralı bölümlerde topla
     results: dict[str, list[ValidationResult]] = {}
 
-    # --- Covariance Estimators ---
-    print("Validating covariance estimators...")
+    # --- Kovaryans Tahmincileri ---
+    print("Kovaryans tahmincileri doğrulanıyor...")
     cov_results = []
     cov_results.append(validate_sample_covariance(returns))
     cov_results.append(validate_ledoit_wolf(returns))
     cov_results.append(validate_rmt_filtered(returns))
-    results["Covariance Estimators"] = cov_results
+    results["Kovaryans Tahmincileri"] = cov_results
 
-    # --- Distance Metrics ---
-    print("Validating distance metrics...")
+    # --- Uzaklık Metrikleri ---
+    print("Uzaklık metrikleri doğrulanıyor...")
     dist_results = []
     dist_results.append(validate_correlation_distance(returns))
     dist_results.append(validate_mi_distance(returns))
-    results["Distance Metrics"] = dist_results
+    results["Uzaklık Metrikleri"] = dist_results
 
-    # --- Portfolio Models ---
-    print("Validating portfolio models...")
+    # --- Portföy Modelleri ---
+    print("Portföy modelleri doğrulanıyor...")
 
     model_results = []
 
@@ -919,7 +918,7 @@ def main():
     print("  MinVariance + LW (MPT_LW)...")
     model_results.append(validate_mpt_lw(returns))
 
-    print("  HRP Base...")
+    print("  HRP Temel...")
     model_results.append(validate_hrp_base(returns))
 
     print("  HRP_LW...")
@@ -937,39 +936,39 @@ def main():
     print("  HRP_REGIME...")
     model_results.append(validate_hrp_regime(returns))
 
-    results["Portfolio Models"] = model_results
+    results["Portföy Modelleri"] = model_results
 
-    # --- Backtest Metrics ---
-    print("Validating backtest metrics...")
+    # --- Backtest Metrikleri ---
+    print("Backtest metrikleri doğrulanıyor...")
     metrics_results = validate_backtest_metrics(returns)
-    results["Backtest Metrics"] = metrics_results
+    results["Backtest Metrikleri"] = metrics_results
 
-    # --- Print and save reports ---
+    # --- Raporları yazdır ve kaydet ---
     print()
     print_colored_report(results, data_desc, n_days, n_assets)
 
-    # Save plain text report
+    # Düz metin raporu kaydet
     validation_dir = PROJECT_ROOT / "validation"
     validation_dir.mkdir(exist_ok=True)
     plain_report = generate_report(results, data_desc, n_days, n_assets)
     (validation_dir / "validation_report.txt").write_text(plain_report, encoding="utf-8")
 
-    # Save Markdown report
+    # Markdown raporu kaydet
     md_report = generate_markdown_report(results, data_desc, n_days, n_assets)
     (validation_dir / "validation_report.md").write_text(md_report, encoding="utf-8")
 
-    # Also save to results/ directory
+    # results/ dizinine de kaydet
     results_dir = PROJECT_ROOT / "results"
     results_dir.mkdir(exist_ok=True)
     (results_dir / "validation_report.md").write_text(md_report, encoding="utf-8")
 
     print()
-    print(f"Reports saved to:")
+    print(f"Raporlar kaydedildi:")
     print(f"  {validation_dir / 'validation_report.md'}")
     print(f"  {validation_dir / 'validation_report.txt'}")
     print(f"  {results_dir / 'validation_report.md'}")
 
-    # Return exit code
+    # Çıkış kodu döndür
     all_passed = all(
         r.passed
         for section_results in results.values()

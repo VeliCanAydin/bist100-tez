@@ -1,13 +1,13 @@
-"""Equal-Weighted (1/N) portfolio model.
+"""Eşit Ağırlıklı (1/N) portföy modeli.
 
-The equal-weight strategy allocates identical fractions to every asset in the
-universe, completely ignoring return and risk estimates.  Despite its
-simplicity, DeMiguel, Garlappi & Uppal (2009) showed that 1/N is surprisingly
-hard to beat out-of-sample because estimation error in mean-variance inputs
-often outweighs the theoretical diversification gains.
+Eşit ağırlık stratejisi, evrendeki her varlığa eşit pay ayırır ve
+getiri ile risk tahminlerini tamamen görmezden gelir. Sadeliğine karşın
+DeMiguel, Garlappi & Uppal (2009), ortalama-varyans girdilerindeki tahmin
+hatasının teorik çeşitlendirme kazanımlarının önüne geçtiğini ve 1/N'in
+örnek dışında yenilmesinin şaşırtıcı derecede zor olduğunu göstermiştir.
 
-Reference
----------
+Kaynak
+------
 DeMiguel, V., Garlappi, L., & Uppal, R. (2009).
     Optimal Versus Naive Diversification: How Inefficient is the 1/N Portfolio
     Strategy?  *The Review of Financial Studies*, 22(5), 1915-1953.
@@ -23,44 +23,43 @@ logger = logging.getLogger(__name__)
 
 
 class EqualWeight(BaseModel):
-    """Equal-Weighted (1/N) Portfolio. Primary benchmark.
+    """Eşit Ağırlıklı (1/N) Portföy. Birincil kıyaslama noktası.
 
-    Assigns weight 1/N to each of the N assets in the universe, regardless of
-    any statistical properties of the return series.
+    N varlıktan oluşan evrende her birine 1/N ağırlık atar;
+    getiri serilerinin istatistiksel özelliklerinden bağımsızdır.
     """
 
     def __init__(self) -> None:
-        """Initialize the EqualWeight model."""
+        """EqualWeight modelini başlatır."""
         super().__init__(name="EW")
 
     def get_weights(self, returns: pd.DataFrame) -> pd.Series:
-        """Compute equal portfolio weights for all assets.
+        """Tüm varlıklar için eşit portföy ağırlıklarını hesaplar.
 
         Parameters
         ----------
         returns:
-            DataFrame of simple daily returns covering the lookback window.
-            Shape: (lookback_days, n_stocks). Columns are ticker symbols.
-            The return values themselves are not used; only the column index
-            matters.
+            Geriye bakış penceresini kapsayan basit günlük getiriler DataFrame'i.
+            Boyut: (lookback_days, n_stocks). Sütunlar ticker sembollerdir.
+            Getiri değerleri kullanılmaz; yalnızca sütun indeksi önemlidir.
 
         Returns
         -------
         pd.Series
-            Portfolio weights indexed by ticker symbol, each equal to 1/N
-            where N is the number of assets.
+            Ticker sembolüne göre indekslenmiş portföy ağırlıkları; her biri
+            N varlık sayısı için 1/N değerine eşittir.
 
         Raises
         ------
         ValueError
-            If the returns DataFrame has no columns.
+            Returns DataFrame'inin sütunu yoksa.
         """
         n_assets = len(returns.columns)
         if n_assets == 0:
-            raise ValueError("Returns DataFrame has no columns (no assets).")
+            raise ValueError("Returns DataFrame'inin sütunu yok (varlık yok).")
 
         weight = 1.0 / n_assets
         weights = pd.Series(weight, index=returns.columns)
 
-        logger.debug("EW weights: 1/%d = %.6f for each asset", n_assets, weight)
+        logger.debug("EW ağırlıkları: 1/%d = %.6f her varlık için", n_assets, weight)
         return weights
