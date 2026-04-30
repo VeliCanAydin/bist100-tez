@@ -41,6 +41,7 @@ from src.models.hrp_lw import HRPLW
 from src.models.hrp_rmt import HRPRMT
 from src.models.xgb_hrp import XGBHRPModel
 from src.models.xgb_hrp_optuna import XGBHRPOptunaModel
+from src.models.xgb_hrp_optuna_wf import XGBHRPOptunaWFModel
 from src.models.hrp_regime import HRPRegime
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ ALL_MODELS = {
     "HRP_RMT": HRPRMT,
     "HRP_XGB": XGBHRPModel,
     "HRP_XGB_OPTUNA": XGBHRPOptunaModel,
+    "HRP_XGB_OPTUNA_WF": XGBHRPOptunaWFModel,
     "HRP_REG": HRPRegime,
 }
 
